@@ -42,7 +42,7 @@ Este punto es central para entender qué es CPS.
 | Criterio | Mock | CPS | Evidencia en CPS |
 |---|---|---|---|
 | Proceso propio | No | **Sí** | Aplicación Spring Boot autónoma (`FakePaymentGatewayApplication`), puerto 4001 |
-| Base de datos propia | No | **Sí** | PostgreSQL dedicado (`fake_gateway_db`), tablas `payments` y `webhook_delivery_logs` |
+| Base de datos propia | No | **Sí** | PostgreSQL dedicado (`fake_gateway_db`), tablas `payments`, `webhook_outbox` y `webhook_delivery_logs` |
 | Contrato de red (HTTP) | No | **Sí** | API `/public/payments`, `/public/checkout`, `/admin/payments`, ver [03](03-referencia-api.md) |
 | Reglas de dominio | No | **Sí** | Máquina de estados en `PaymentStatus` + `Payment` (agregado DDD), `InvalidStatusTransitionException` |
 | Comunicación asíncrona saliente | No | **Sí** | Webhooks HTTP POST firmados desde un *outbox* persistente, con reintentos durante 24 h y orden por pago, ver [04](04-webhooks.md) |

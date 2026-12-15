@@ -1,7 +1,7 @@
 # 01 — Especificación de Requisitos de Software (SRS)
 
 **Producto:** CapySoft Payment Sandbox (CPS) · **Versión del producto:** 1.1.0
-**Versión del documento:** 1.1 · **Fecha:** 2026-10-24 · **Elaborado por:** CapySoft
+**Versión del documento:** 1.2 · **Fecha:** 2026-12-15 · **Elaborado por:** CapySoft
 **Estructura de referencia:** ISO/IEC/IEEE 29148:2018 (sucesor de IEEE 830)
 
 ---
@@ -298,11 +298,11 @@ flowchart LR
 | RNF-12 | Usabilidad | El checkout DEBE ser usable en pantallas móviles desde 360 px de ancho. | Implementado |
 | RNF-13 | Interoperabilidad | El contrato NO DEBE contener conceptos propios de un sistema cliente particular. | Implementado |
 | RNF-14 | Configurabilidad | Puerto, base de datos, URL de webhook, secreto, API key, *timeouts*, *backoff* y nivel de log DEBEN ser configurables por variables de entorno. | Implementado |
-| RNF-15 | Verificabilidad | Las reglas de dominio, los casos de uso, la firma, el *outbox*, el despachador, el control de acceso y el contrato HTTP DEBEN tener pruebas automatizadas automatizadas. | Implementado (80 pruebas; las de integración usan Testcontainers y requieren Docker) |
+| RNF-15 | Verificabilidad | Las reglas de dominio, los casos de uso, la firma, el *outbox*, el despachador, el control de acceso y el contrato HTTP DEBEN tener pruebas automatizadas. | Implementado (80 pruebas; las de integración usan Testcontainers y requieren Docker) |
 
 ### 3.5 Requisitos de base de datos lógica
 
-Ver [05 — Modelo de datos](05-modelo-de-datos.md). Resumen: tabla `payments` (un registro por pago, estado actual) y tabla `webhook_delivery_logs` (un registro por intento de entrega).
+Ver [05 — Modelo de datos](05-modelo-de-datos.md). Resumen: tabla `payments` (un registro por pago, estado actual), tabla `webhook_outbox` (un aviso por transición, con su estado de entrega) y tabla `webhook_delivery_logs` (un registro por intento de entrega).
 
 ---
 
@@ -318,7 +318,7 @@ Ver [05 — Modelo de datos](05-modelo-de-datos.md). Resumen: tabla `payments` (
 | RF-06 | `CancelPaymentUseCase` | `POST /public/checkout/{id}/cancel`, `POST /admin/payments/{id}/cancel` | CP-09 |
 | RF-07 | `RefundPaymentUseCase` | `POST /admin/payments/{id}/refund` | CP-10, CP-11 |
 | RF-08 | `PaymentStatus`, `Payment.transitionTo` | — | CP-12 |
-| RF-09 | `WebhookNotifierAdapter`, `WebhookDeliveryClient` | Webhook saliente | CP-13, CP-14 |
+| RF-09 | `OutboxWebhookNotifier`, `WebhookDeliveryClient` | Webhook saliente | CP-13, CP-14 |
 | RF-10 | `WebhookDispatcher`, `WebhookOutboxStore`, `AdminWebhookController` | Webhook saliente, `/admin/webhooks` | CP-15, CP-28 a CP-31 |
 | RF-11 | `WebhookDeliveryLogEntity` | Tabla `webhook_delivery_logs` | CP-16 |
 | RF-12 | `AdminPaymentController.listPayments` | `GET /admin/payments` | CP-17 |

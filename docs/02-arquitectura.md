@@ -80,7 +80,7 @@ flowchart LR
     end
     subgraph infrastructure [infrastructure — adaptadores de salida]
         PRA[PaymentRepositoryAdapter<br/>+ PaymentJpaRepository]
-        WNA[WebhookNotifierAdapter<br/>escribe en el outbox]
+        WNA[OutboxWebhookNotifier<br/>escribe en el outbox]
         WOB[(webhook_outbox)]
         WDS[WebhookDispatcher<br/>@Scheduled]
         WDC[WebhookDeliveryClient<br/>HMAC + HTTP + bitácora]
@@ -111,7 +111,7 @@ flowchart LR
 | Aplicación | `application.usecase`, `application.dto`, `application.port.out` | Orquesta un caso de uso por clase: carga el agregado, invoca el dominio, persiste, notifica. Define el puerto de notificación. | Dominio |
 | Infraestructura | `infrastructure.persistence`, `infrastructure.webhook`, `infrastructure.security` | JPA, *outbox* de webhooks y su despachador, firma HMAC, HTTP saliente, auditoría, API key de `/admin`. | Aplicación, dominio, Spring |
 | Interfaces | `interfaces.rest` | Controladores REST, mapeo de excepciones a HTTP. | Aplicación |
-| Configuración | `config.WebConfig` | CORS, recursos estáticos, `RestTemplate` con *timeouts* y `Clock` inyectado. | Spring |
+| Configuración | `config.WebConfig`, `config.SchedulingConfig` | CORS, recursos estáticos y `RestTemplate` con *timeouts* (`WebConfig`); `Clock` inyectado y `@EnableScheduling` condicionado a `webhook.dispatch.enabled` (`SchedulingConfig`). | Spring |
 
 ### 4.2 Inventario de componentes
 
@@ -126,7 +126,7 @@ flowchart LR
 | `WebhookNotifierPort` | `application/port/out/WebhookNotifierPort.java` | `notify(PaymentStatusChanged)`. |
 | Casos de uso | `application/usecase/*.java` | Uno por operación; todos `@Transactional`. |
 | `PaymentRepositoryAdapter` | `infrastructure/persistence/` | Traduce entre `Payment` y `PaymentEntity`. |
-| `WebhookNotifierAdapter` | `infrastructure/webhook/` | Implementa el puerto: ya no envía nada; construye el cuerpo (con `sequence`) y lo inserta en `webhook_outbox` dentro de la transacción del caso de uso (`Propagation.MANDATORY`). |
+| `OutboxWebhookNotifier` | `infrastructure/webhook/` | Implementa el puerto: ya no envía nada; construye el cuerpo (con `sequence`) y lo inserta en `webhook_outbox` dentro de la transacción del caso de uso (`Propagation.MANDATORY`). |
 | `WebhookDeliveryClient` | `infrastructure/webhook/` | Un intento de entrega: serializa `WebhookPayload`, firma, envía con `RestTemplate` (3 s / 5 s de *timeout*) y registra en la bitácora. Nunca lanza excepciones. |
 | `WebhookDispatcher` | `infrastructure/webhook/` | Componente `@Scheduled(fixedDelay)`: toma un lote de avisos listos con reserva corta, envía cada uno fuera de cualquier transacción y guarda el resultado (`DELIVERED`, reprogramado con *backoff* o `DEAD`). Respeta el orden por pago. |
 | `WebhookOutboxStore` | `infrastructure/persistence/` | Acceso a `webhook_outbox`: inserción con `sequence`, reserva del lote, resultado de cada intento, reenvío y consulta. |
