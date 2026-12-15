@@ -127,7 +127,7 @@ Ambas exigen la cabecera `X-Api-Key` (un 401 indica que falta o no coincide con 
 
 ## 8. Paso 7 — Reconciliación
 
-CPS reintenta cada aviso hasta 9 veces durante unas 24 h y lo guarda en su *outbox*, así que una caída corta de su sistema no pierde avisos. Pero si el aviso agotó los intentos (queda `DEAD`), o si prefiere no esperar, reconcilie periódicamente las órdenes pendientes con `GET /public/payments/{paymentId}`. Un aviso `DEAD` también se puede reenviar con `POST /admin/webhooks/{eventId}/resend` (ver [04 §6](04-webhooks.md#6-respuesta-esperada-y-reintentos)).
+CPS hace hasta 9 intentos por aviso durante unas 24 h y lo guarda en su *outbox*, así que una caída corta de su sistema no pierde avisos. Pero si el aviso agotó los intentos (queda `DEAD`), o si prefiere no esperar, reconcilie periódicamente las órdenes pendientes con `GET /public/payments/{paymentId}`. Un aviso `DEAD` también se puede reenviar con `POST /admin/webhooks/{eventId}/resend` (ver [04 §6](04-webhooks.md#6-respuesta-esperada-y-reintentos)).
 
 Use `sequence` (consecutivo por pago, desde 1) para descartar avisos más viejos que el último que aplicó, por ejemplo tras un reenvío, y `eventId` para ignorar duplicados.
 

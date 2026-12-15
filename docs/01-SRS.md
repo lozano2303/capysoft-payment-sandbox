@@ -211,7 +211,7 @@ CPS DEBE rechazar con `InvalidStatusTransitionException` (HTTP 400) cualquier tr
 
 #### RF-10 Reintentos de webhook
 
-CPS DEBE guardar cada aviso en la misma transacción que el cambio de estado (*outbox*) y entregarlo desde un despachador programado, sin bloquear la petición que originó la transición. Cuando el cliente no responde 2xx o hay error de red, CPS DEBE reintentar hasta 9 intentos durante unas 24 h, con esperas configurables (por defecto 2 s, 10 s, 1 min, 5 min, 30 min, 2 h, 6 h y 15 h). Los reintentos DEBEN sobrevivir a un reinicio de CPS y los avisos de un mismo pago DEBEN entregarse en orden. La garantía es *al menos una vez*: el cliente deduplica por `eventId`. Cada intento DEBE tener *timeouts* de conexión y lectura. Un aviso que agota los intentos queda en estado `DEAD` y puede reenviarse desde `/admin/webhooks`. **Alta / Implementado.**
+CPS DEBE guardar cada aviso en la misma transacción que el cambio de estado (*outbox*) y entregarlo desde un despachador programado, sin bloquear la petición que originó la transición. Cuando el cliente no responde 2xx o hay error de red, CPS DEBE hacer hasta 9 intentos en total durante unas 24 h, con esperas configurables (por defecto 2 s, 10 s, 1 min, 5 min, 30 min, 2 h, 6 h y 15 h). Los reintentos DEBEN sobrevivir a un reinicio de CPS y los avisos de un mismo pago DEBEN entregarse en orden. La garantía es *al menos una vez*: el cliente deduplica por `eventId`. Cada intento DEBE tener *timeouts* de conexión y lectura. Un aviso que agota los intentos queda en estado `DEAD` y puede reenviarse desde `/admin/webhooks`. **Alta / Implementado.**
 
 #### RF-11 Auditoría de entregas
 
