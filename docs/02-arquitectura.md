@@ -1,6 +1,6 @@
 # 02 — Documento de arquitectura de software (SAD)
 
-**Producto:** CapySoft Payment Sandbox (CPS) 1.0.0 · **Versión del documento:** 1.1 · **Fecha:** 2026-10-24
+**Producto:** CapySoft Payment Sandbox (CPS) 1.1.0 · **Versión del documento:** 1.2 · **Fecha:** 2026-12-15
 
 ---
 
@@ -80,9 +80,10 @@ flowchart LR
     end
     subgraph infrastructure [infrastructure — adaptadores de salida]
         PRA[PaymentRepositoryAdapter<br/>+ PaymentJpaRepository]
-        WNA[WebhookNotifierAdapter]
+        WNA[OutboxWebhookNotifier<br/>escribe en el outbox]
+        WOB[(webhook_outbox)]
+        WDS[WebhookDispatcher<br/>@Scheduled]
         WDC[WebhookDeliveryClient<br/>HMAC + HTTP + bitácora]
-        WRS[WebhookRetryScheduler<br/>@Async]
         WDL[WebhookDeliveryLogRepository]
     end
 
@@ -96,9 +97,9 @@ flowchart LR
     PAY --> ST & MON & EV
     PRA -. implementa .-> REPO
     WNA -. implementa .-> PORT
-    WNA -- intento 1 --> WDC
-    WNA -- si falla --> WRS
-    WRS -- intentos 2..n --> WDC
+    WNA -- misma transacción --> WOB
+    WDS -- lee y reserva --> WOB
+    WDS -- cada intento --> WDC
     WDC --> WDL
 ```
 
@@ -108,9 +109,9 @@ flowchart LR
 |---|---|---|---|
 | Dominio | `domain.model`, `domain.event`, `domain.repository` | Reglas de negocio: creación del pago, transiciones válidas, valor monetario, evento de cambio de estado. Interfaz pura del repositorio. | Nada (solo JDK) |
 | Aplicación | `application.usecase`, `application.dto`, `application.port.out` | Orquesta un caso de uso por clase: carga el agregado, invoca el dominio, persiste, notifica. Define el puerto de notificación. | Dominio |
-| Infraestructura | `infrastructure.persistence`, `infrastructure.webhook`, `infrastructure.security` | JPA, firma HMAC, HTTP saliente, reintentos asíncronos, auditoría, API key de `/admin`. | Aplicación, dominio, Spring |
+| Infraestructura | `infrastructure.persistence`, `infrastructure.webhook`, `infrastructure.security` | JPA, *outbox* de webhooks y su despachador, firma HMAC, HTTP saliente, auditoría, API key de `/admin`. | Aplicación, dominio, Spring |
 | Interfaces | `interfaces.rest` | Controladores REST, mapeo de excepciones a HTTP. | Aplicación |
-| Configuración | `config.WebConfig` | CORS, recursos estáticos, `RestTemplate` con *timeouts*, `@EnableAsync`. | Spring |
+| Configuración | `config.WebConfig`, `config.SchedulingConfig` | CORS, recursos estáticos y `RestTemplate` con *timeouts* (`WebConfig`); `Clock` inyectado y `@EnableScheduling` condicionado a `webhook.dispatch.enabled` (`SchedulingConfig`). | Spring |
 
 ### 4.2 Inventario de componentes
 
@@ -125,9 +126,11 @@ flowchart LR
 | `WebhookNotifierPort` | `application/port/out/WebhookNotifierPort.java` | `notify(PaymentStatusChanged)`. |
 | Casos de uso | `application/usecase/*.java` | Uno por operación; todos `@Transactional`. |
 | `PaymentRepositoryAdapter` | `infrastructure/persistence/` | Traduce entre `Payment` y `PaymentEntity`. |
-| `WebhookNotifierAdapter` | `infrastructure/webhook/` | Implementa el puerto: primer intento síncrono y, si falla, delega los reintentos. |
+| `OutboxWebhookNotifier` | `infrastructure/webhook/` | Implementa el puerto: ya no envía nada; construye el cuerpo (con `sequence`) y lo inserta en `webhook_outbox` dentro de la transacción del caso de uso (`Propagation.MANDATORY`). |
 | `WebhookDeliveryClient` | `infrastructure/webhook/` | Un intento de entrega: serializa `WebhookPayload`, firma, envía con `RestTemplate` (3 s / 5 s de *timeout*) y registra en la bitácora. Nunca lanza excepciones. |
-| `WebhookRetryScheduler` | `infrastructure/webhook/` | Bean separado con método público `@Async`: reintentos con *backoff* configurable en el pool asíncrono, sin bloquear la petición. |
+| `WebhookDispatcher` | `infrastructure/webhook/` | Componente `@Scheduled(fixedDelay)`: toma un lote de avisos listos con reserva corta, envía cada uno fuera de cualquier transacción y guarda el resultado (`DELIVERED`, reprogramado con *backoff* o `DEAD`). Respeta el orden por pago. |
+| `WebhookOutboxStore` | `infrastructure/persistence/` | Acceso a `webhook_outbox`: inserción con `sequence`, reserva del lote, resultado de cada intento, reenvío y consulta. |
+| `AdminWebhookController` | `interfaces/rest/admin/` | `GET /admin/webhooks` y `POST /admin/webhooks/{eventId}/resend`. |
 | `AdminApiKeyInterceptor` | `infrastructure/security/` | Interceptor de Spring MVC registrado en `/admin/**` que exige `X-Api-Key` (tiempo constante); se evalúa sobre la ruta normalizada que usa el enrutamiento, por lo que no se evade con `/%61dmin` ni `;matrix`. Deja pasar las preflight CORS. |
 | `CheckoutController` | `interfaces/rest/public_api/` | Acciones del pagador: aprobar, rechazar, fallar, cancelar. Sin reembolso. |
 | `GlobalExceptionHandler` | `interfaces/rest/` | 400 validación (con detalle por campo) / JSON inválido / transición inválida, 404, 405, 409, 415 y 500 con mensaje genérico. |
@@ -158,14 +161,16 @@ sequenceDiagram
     CPS-->>CO: datos del pago
     U->>CO: Clic "Aprobar"
     CO->>CPS: POST /public/checkout/{id}/approve
-    CPS->>DB: UPDATE → PROCESSING
-    CPS->>BE: Webhook payment.processing (X-Signature)
-    BE-->>CPS: 200
-    CPS->>DB: UPDATE → APPROVED
-    CPS->>BE: Webhook payment.approved (X-Signature)
-    BE->>BE: Verificar firma, idempotencia por eventId, emitir boletas
-    BE-->>CPS: 200
+    CPS->>DB: UPDATE → PROCESSING + INSERT outbox (misma transacción)
+    CPS->>DB: UPDATE → APPROVED + INSERT outbox (misma transacción)
     CPS-->>CO: 200
+    loop Despachador (cada 1 s)
+        CPS->>DB: Reservar avisos listos
+        CPS->>BE: Webhook payment.processing y luego payment.approved (X-Signature)
+        BE->>BE: Verificar firma, idempotencia por eventId, emitir boletas
+        BE-->>CPS: 200
+        CPS->>DB: Marcar DELIVERED
+    end
     CO-->>FE: postMessage {type: GATEWAY_ACTION, action: approve}
     CO->>CO: window.close() tras 1,5 s
     FE->>BE: Consultar estado de la orden
@@ -183,8 +188,8 @@ sequenceDiagram
     CPS->>CPS: Validar API key (401 si falla)
     CPS->>DB: SELECT payment
     alt estado = APPROVED
-        CPS->>DB: UPDATE → REFUNDED
-        CPS->>BE: Webhook payment.refunded
+        CPS->>DB: UPDATE → REFUNDED + INSERT outbox
+        Note over CPS,BE: el webhook payment.refunded sale después, desde el outbox
         CPS-->>BE: 200
     else otro estado
         CPS-->>BE: 400 Invalid status transition
@@ -195,14 +200,14 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-    A[notify evento] --> B[Intento 1<br/>hilo de la petición]
-    B -->|2xx| OK[Registrar log · fin]
-    B -->|no-2xx o error| L1[Registrar log<br/>la petición responde de inmediato]
-    L1 --> W1[Pool asíncrono:<br/>esperar 2 s] --> C[Intento 2]
-    C -->|2xx| OK
-    C -->|falla| L2[Registrar log] --> W2[Esperar 10 s] --> D[Intento 3]
-    D -->|2xx| OK
-    D -->|falla| E[Registrar log · log ERROR<br/>'failed after 3 attempts']
+    A[notify evento] --> B[INSERT en webhook_outbox<br/>misma transacción que el pago]
+    B --> C[Despachador cada 1 s:<br/>reservar avisos PENDING listos<br/>sin un aviso anterior del mismo pago pendiente]
+    C --> D[Enviar firmado<br/>fuera de toda transacción]
+    D -->|2xx| OK[DELIVERED · registrar log]
+    D -->|no-2xx o error| E[Registrar log · attempts + 1<br/>next_attempt_at = ahora + espera]
+    E -->|quedan esperas| C
+    E -->|se acabaron los 9 intentos| DEAD[DEAD · log ERROR]
+    DEAD -. POST /admin/webhooks/id/resend .-> C
 ```
 
 Detalles y limitaciones actuales en [04 — Webhooks](04-webhooks.md#6-respuesta-esperada-y-reintentos).
@@ -235,6 +240,7 @@ Procedimiento completo en [07 — Despliegue y operación](07-despliegue-y-opera
 | [ADR-004](adr/ADR-004-checkout-hospedado.md) | Checkout hospedado servido por la propia pasarela |
 | [ADR-005](adr/ADR-005-arquitectura-hexagonal.md) | Arquitectura hexagonal con puertos de salida |
 | [ADR-006](adr/ADR-006-api-key-admin-y-checkout-publico.md) | API key en `/admin` y endpoints públicos dedicados para el checkout |
+| [ADR-007](adr/ADR-007-outbox-de-webhooks.md) | *Outbox* de webhooks: entrega persistente, ordenada y desacoplada del checkout (modifica ADR-003) |
 
 ## 8. Atributos de calidad
 
@@ -243,9 +249,9 @@ Procedimiento completo en [07 — Despliegue y operación](07-despliegue-y-opera
 | Integridad | Validación en tres niveles: Bean Validation en el DTO, invariantes en `Money`/`Payment`, `CHECK` y `UNIQUE` en la base de datos |
 | Seguridad de mensajes | HMAC-SHA256 sobre el cuerpo exacto |
 | Control de acceso | API key en `/admin/**`; checkout autorizado por posesión del `paymentId` |
-| Disponibilidad | Reintentos fuera del hilo de la petición; *timeouts* en el HTTP saliente |
-| Verificabilidad | 53 pruebas automatizadas sin dependencia de base de datos |
-| Idempotencia | `eventId` nuevo y único por transición |
+| Disponibilidad | *Outbox* persistente: los avisos sobreviven a caídas del cliente (24 h) y de CPS; *timeouts* en el HTTP saliente |
+| Verificabilidad | 81 pruebas automatizadas; las de integración usan PostgreSQL con Testcontainers |
+| Idempotencia | `eventId` nuevo y único por transición; `sequence` consecutivo por pago |
 | Trazabilidad | Bitácora de entregas + logs estructurados con `eventId` y número de intento |
 | Modificabilidad | Puertos y adaptadores; un caso de uso por clase |
 | Portabilidad | Imagen Docker multi-etapa; 12-factor |

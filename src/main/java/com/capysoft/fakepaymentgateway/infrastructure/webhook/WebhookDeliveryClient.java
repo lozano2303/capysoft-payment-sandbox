@@ -20,15 +20,13 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.client.RestTemplate;
 
-import com.capysoft.fakepaymentgateway.domain.event.PaymentStatusChanged;
+import com.capysoft.fakepaymentgateway.infrastructure.persistence.OutboxMessage;
 import com.capysoft.fakepaymentgateway.infrastructure.persistence.WebhookDeliveryLogEntity;
 import com.capysoft.fakepaymentgateway.infrastructure.persistence.WebhookDeliveryLogRepository;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
- * Realiza un intento de entrega de webhook: serializa, firma con HMAC-SHA256,
- * envía y registra el resultado en la bitácora. Nunca lanza excepciones.
+ * Realiza un intento de entrega de un aviso del outbox: firma con HMAC-SHA256 los bytes
+ * guardados, los envía tal cual y registra el resultado en la bitácora. Nunca lanza excepciones.
  */
 @Component
 public class WebhookDeliveryClient {
@@ -36,69 +34,67 @@ public class WebhookDeliveryClient {
     public static final String SIGNATURE_HEADER = "X-Signature";
 
     private final RestTemplate restTemplate;
-    private final ObjectMapper objectMapper;
     private final WebhookDeliveryLogRepository logRepository;
     private final String callbackUrl;
     private final String webhookSecret;
 
     public WebhookDeliveryClient(
         RestTemplate restTemplate,
-        ObjectMapper objectMapper,
         WebhookDeliveryLogRepository logRepository,
         @Value("${webhook.callback-url}") String callbackUrl,
         @Value("${webhook.secret}") String webhookSecret
     ) {
         this.restTemplate = restTemplate;
-        this.objectMapper = objectMapper;
         this.logRepository = logRepository;
         this.callbackUrl = callbackUrl;
         this.webhookSecret = webhookSecret;
     }
 
     /**
-     * Realiza un intento de entrega del webhook.
-     * @return true si el receptor respondió 2xx, false en cualquier otro caso
+     * Realiza un intento de entrega del aviso, sin re-serializar el payload guardado.
      */
-    public boolean deliver(PaymentStatusChanged event, int attemptNumber) {
+    public DeliveryResult deliver(OutboxMessage message, int attemptNumber) {
         try {
-            String payload = buildPayload(event);
+            String payload = message.payload();
 
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);
             headers.set(SIGNATURE_HEADER, sign(payload));
 
+            // Bytes UTF-8 explícitos: lo firmado es exactamente lo que viaja
             ResponseEntity<String> response = restTemplate.exchange(
                 callbackUrl,
                 HttpMethod.POST,
-                new HttpEntity<>(payload, headers),
+                new HttpEntity<>(payload.getBytes(StandardCharsets.UTF_8), headers),
                 String.class
             );
 
             int statusCode = response.getStatusCode().value();
-            logDelivery(event.eventId(), attemptNumber, statusCode, null);
+            logDelivery(message, attemptNumber, statusCode, null);
 
             if (response.getStatusCode().is2xxSuccessful()) {
                 log.info("Webhook delivered successfully: eventId={}, attempt={}",
-                    event.eventId(), attemptNumber);
-                return true;
+                    message.eventId(), attemptNumber);
+                return new DeliveryResult(true, statusCode, null);
             }
 
             log.warn("Webhook returned non-2xx status: eventId={}, attempt={}, status={}",
-                event.eventId(), attemptNumber, statusCode);
-            return false;
+                message.eventId(), attemptNumber, statusCode);
+            return new DeliveryResult(false, statusCode, "HTTP " + statusCode);
 
         } catch (RestClientResponseException e) {
             // RestTemplate lanza excepción para 4xx/5xx: se registra el código recibido
+            int statusCode = e.getStatusCode().value();
             log.warn("Webhook returned non-2xx status: eventId={}, attempt={}, status={}",
-                event.eventId(), attemptNumber, e.getStatusCode().value());
-            logDelivery(event.eventId(), attemptNumber, e.getStatusCode().value(), e.getMessage());
-            return false;
+                message.eventId(), attemptNumber, statusCode);
+            logDelivery(message, attemptNumber, statusCode, e.getMessage());
+            return new DeliveryResult(false, statusCode, e.getMessage());
 
         } catch (Exception e) {
             log.error("Webhook delivery failed: eventId={}, attempt={}, error={}",
-                event.eventId(), attemptNumber, e.getMessage());
-            logDelivery(event.eventId(), attemptNumber, null, e.getMessage());
-            return false;
+                message.eventId(), attemptNumber, e.getMessage());
+            logDelivery(message, attemptNumber, null, e.getMessage());
+            return new DeliveryResult(false, null, String.valueOf(e.getMessage()));
         }
     }
 
@@ -111,23 +107,11 @@ public class WebhookDeliveryClient {
         return HexFormat.of().formatHex(mac.doFinal(payload.getBytes(StandardCharsets.UTF_8)));
     }
 
-    String buildPayload(PaymentStatusChanged event) throws JsonProcessingException {
-        WebhookPayload payload = new WebhookPayload(
-            event.eventId(),
-            "payment." + event.status().name().toLowerCase(),
-            event.paymentId(),
-            event.status().name(),
-            event.money().getAmount(),
-            event.money().getCurrency(),
-            event.timestamp()
-        );
-        return objectMapper.writeValueAsString(payload);
-    }
-
-    private void logDelivery(String eventId, int attempt, Integer httpStatus, String errorMessage) {
+    private void logDelivery(OutboxMessage message, int attempt, Integer httpStatus, String errorMessage) {
         try {
             WebhookDeliveryLogEntity entry = new WebhookDeliveryLogEntity();
-            entry.setEventId(eventId);
+            entry.setEventId(message.eventId());
+            entry.setPaymentId(message.paymentId());
             entry.setAttemptNumber(attempt);
             entry.setHttpStatus(httpStatus);
             entry.setErrorMessage(truncate(errorMessage));
@@ -135,7 +119,7 @@ public class WebhookDeliveryClient {
             logRepository.save(entry);
         } catch (Exception e) {
             // La bitácora no debe interrumpir la entrega
-            log.warn("Could not persist webhook delivery log: eventId={}, error={}", eventId, e.getMessage());
+            log.warn("Could not persist webhook delivery log: eventId={}, error={}", message.eventId(), e.getMessage());
         }
     }
 

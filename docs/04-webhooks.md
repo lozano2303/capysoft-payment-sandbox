@@ -1,6 +1,6 @@
 # 04 — Especificación de webhooks
 
-**Producto:** CapySoft Payment Sandbox (CPS) 1.0.0 · **Versión del documento:** 1.1 · **Fecha:** 2026-10-24
+**Producto:** CapySoft Payment Sandbox (CPS) 1.1.0 · **Versión del documento:** 1.2 · **Fecha:** 2026-12-15
 
 ---
 
@@ -16,7 +16,11 @@ CPS informa al sistema cliente cada cambio de estado de un pago mediante una pet
 | `WEBHOOK_SECRET` | Secreto compartido para la firma HMAC | `default-secret-change-in-production` (**debe cambiarse**) |
 | `WEBHOOK_CONNECT_TIMEOUT_MS` | *Timeout* de conexión por intento | `3000` |
 | `WEBHOOK_READ_TIMEOUT_MS` | *Timeout* de lectura por intento | `5000` |
-| `WEBHOOK_RETRY_BACKOFF_MS` | Esperas antes de cada reintento, separadas por coma; intentos totales = elementos + 1 | `2000,10000` |
+| `WEBHOOK_RETRY_BACKOFF_MS` | Esperas antes de cada reintento, separadas por coma; intentos totales = elementos + 1 | `2000,10000,60000,300000,1800000,7200000,21600000,54000000` (9 intentos, unas 24 h) |
+| `WEBHOOK_DISPATCH_ENABLED` | Enciende el despachador; las pruebas de integración lo apagan | `true` |
+| `WEBHOOK_DISPATCH_INTERVAL_MS` | Cada cuánto revisa el *outbox* | `1000` |
+| `WEBHOOK_DISPATCH_BATCH_SIZE` | Avisos máximos por ciclo | `50` |
+| `WEBHOOK_DISPATCH_LEASE_MS` | Reserva de un aviso tomado: si CPS muere a mitad de un lote, al vencer se reintenta | `60000` |
 
 El mismo secreto debe estar configurado en el sistema cliente (en TuEvento: `payment.webhook.secret` / variable `WEBHOOK_SECRET`).
 
@@ -42,7 +46,7 @@ POST /api/v1/webhooks/payment HTTP/1.1
 Content-Type: application/json
 X-Signature: 9a1c5e0b7f3d2a6e4c8b1f0d3e5a7c9b2d4f6a8c0e1b3d5f7a9c1e3b5d7f9a1c
 
-{"eventId":"5b0e9a52-7f0c-4a8a-9a3e-0c1d2e3f4a5b","event":"payment.approved","paymentId":"fake_3f2b7a0e-9c1d-4e8f-a6b5-1d2c3e4f5a6b","status":"APPROVED","amount":150000.0000,"currency":"COP","timestamp":"2026-10-24T15:05:10.987654Z"}
+{"eventId":"5b0e9a52-7f0c-4a8a-9a3e-0c1d2e3f4a5b","event":"payment.approved","paymentId":"fake_3f2b7a0e-9c1d-4e8f-a6b5-1d2c3e4f5a6b","sequence":2,"status":"APPROVED","amount":150000.0000,"currency":"COP","timestamp":"2026-10-24T15:05:10.987654Z"}
 ```
 
 | Campo | Tipo | Descripción |
@@ -50,12 +54,17 @@ X-Signature: 9a1c5e0b7f3d2a6e4c8b1f0d3e5a7c9b2d4f6a8c0e1b3d5f7a9c1e3b5d7f9a1c
 | `eventId` | string (UUID) | Único por transición. **Clave de idempotencia.** |
 | `event` | string | Tipo de evento (sección 3) |
 | `paymentId` | string | Identificador del pago en CPS |
+| `sequence` | number | Consecutivo del aviso dentro del pago, desde 1. Permite saber si un aviso es más viejo que el último aplicado |
 | `status` | string | Estado nuevo |
 | `amount` | number | Monto del pago |
 | `currency` | string | Moneda ISO 4217 |
 | `timestamp` | string (ISO 8601 UTC) | Momento de la transición |
 
 El cuerpo se envía compacto (sin espacios ni saltos de línea) y en el orden de campos mostrado.
+
+`sequence` es el único campo que agrega la 1.1.0; los demás no cambian, así que un cliente de la 1.0.0 sigue funcionando sin tocarlo.
+
+Los avisos emitidos antes de la 1.1.0 no tenían `sequence`. Un pago que cruza la actualización (tiene avisos de la 1.0.0 y le llega otro después) empieza en `sequence` 1 con su siguiente aviso.
 
 ## 5. Firma
 
@@ -122,32 +131,49 @@ async def recibir(request: Request, x_signature: str = Header(...)):
 - Cualquier **2xx** se considera entrega exitosa. El cuerpo de la respuesta se ignora.
 - Cualquier otro código, error de conexión o excepción se considera fallo.
 
+CPS no envía el aviso dentro de la petición que cambia el estado: lo guarda en la tabla `webhook_outbox` en la misma transacción y un despachador lo entrega después (por defecto, hasta 1 s más tarde). Cada intento usa *timeouts* de 3 s (conexión) y 5 s (lectura).
+
 | Intento | Espera previa |
 |---|---|
-| 1 | — (inmediato) |
+| 1 | — (en el siguiente ciclo del despachador) |
 | 2 | 2 s |
 | 3 | 10 s |
+| 4 | 1 min |
+| 5 | 5 min |
+| 6 | 30 min |
+| 7 | 2 h |
+| 8 | 6 h |
+| 9 | 15 h |
 
-- El **intento 1** es síncrono, dentro de la petición que provocó la transición, con *timeouts* de 3 s (conexión) y 5 s (lectura).
-- Si falla, la petición responde de inmediato y los **intentos 2 y 3** se ejecutan en el pool asíncrono de Spring (`WebhookRetryScheduler`), sin bloquear al llamador.
-- Tras el último fallo CPS registra `Webhook delivery failed after 3 attempts` en el log y no vuelve a intentar. El estado del pago en CPS **no** se revierte: el cliente puede reconciliar consultando `GET /public/payments/{id}`.
-- Los reintentos pendientes viven en memoria: si CPS se reinicia durante la espera, se pierden (L-13 en [10](10-limitaciones-y-roadmap.md)). La reconciliación cubre ese caso.
+- Son 9 intentos durante unas 24 h. La lista es configurable con `WEBHOOK_RETRY_BACKOFF_MS`.
+- Los reintentos están en la base de datos, no en memoria: sobreviven a un reinicio de CPS. Si CPS muere a mitad de un lote, la reserva vence (`WEBHOOK_DISPATCH_LEASE_MS`) y esos avisos se reintentan.
+- Cada reintento envía exactamente los mismos bytes y la misma firma que el primero.
+- Al fallar el último intento el aviso pasa a `DEAD`, CPS registra `Webhook marked DEAD after N attempts` en el log y no vuelve a intentar por su cuenta. El estado del pago en CPS **no** se revierte. Un aviso `DEAD` no bloquea a los siguientes del mismo pago.
+- El estado de cada aviso se ve con `GET /admin/webhooks`, y uno `DEAD` o `DELIVERED` se reenvía con `POST /admin/webhooks/{eventId}/resend` ([03 §5.1](03-referencia-api.md#51-avisos-de-webhook-outbox)).
 
 ## 7. Garantías de entrega e idempotencia
 
-- **Al menos una vez (best effort, 3 intentos):** un mismo `eventId` puede llegar más de una vez (p. ej. el cliente procesó pero respondió tarde). El cliente **DEBE** registrar los `eventId` procesados e ignorar duplicados.
-- **Orden:** dentro de una misma petición los eventos se envían en orden (`processing` antes que `approved`). Entre peticiones distintas no se garantiza orden si hay reintentos; el cliente DEBERÍA ignorar transiciones que no tengan sentido desde su estado actual.
-- **Consistencia:** el `PROCESSING` se notifica antes de que la transacción de base de datos haga *commit*. Si el cliente consulta la API en ese instante puede ver todavía `PENDING`. Trate el webhook como fuente de verdad del cambio.
+- **Al menos una vez:** un mismo `eventId` puede llegar más de una vez (p. ej. el cliente procesó pero respondió después del *timeout*, o CPS murió después de enviar y antes de marcar el aviso como entregado). El cliente **DEBE** registrar los `eventId` procesados e ignorar duplicados.
+- **Orden por pago:** los avisos de un mismo pago se entregan en orden de `sequence`. Si uno falla, los siguientes de ese pago esperan a que se entregue (o a que pase a `DEAD`). Entre pagos distintos no hay orden.
+- **Excepción, el reenvío:** un reenvío manual conserva su `eventId` y su `sequence`, pero no respeta el orden con respecto a avisos posteriores que ya se entregaron. El cliente puede comparar `sequence` con la del último aviso que aplicó para descartar uno viejo.
+- **Mientras un reenvío está `PENDING`**, los avisos posteriores pendientes del mismo pago esperan detrás de él (hasta unas 24 h si el receptor sigue rechazándolo).
+- **Consistencia:** ningún aviso describe un estado que CPS no guardó. El aviso y el cambio de estado se confirman juntos o ninguno; si CPS muere antes del *commit*, no queda ni uno ni otro. A cambio, el aviso puede llegar un instante después de que la API ya muestre el nuevo estado.
 
 ## 8. Auditoría
 
-Cada intento queda registrado en la tabla `webhook_delivery_logs`:
+Cada intento queda registrado en la tabla `webhook_delivery_logs`, con `payment_id` para seguir un pago completo. La **fuente de verdad** de lo que se debe entregar y de su estado es `webhook_outbox` (cuerpo exacto, estado, intentos y fechas); la bitácora cuenta lo que pasó en cada intento.
 
 ```sql
-SELECT event_id, attempt_number, http_status, error_message, sent_at
+SELECT payment_id, event_id, attempt_number, http_status, error_message, sent_at
 FROM webhook_delivery_logs
-ORDER BY sent_at DESC
-LIMIT 20;
+WHERE payment_id = 'fake_...'
+ORDER BY sent_at;
+
+-- Avisos que no se entregaron
+SELECT payment_id, sequence, event_type, status, attempts, last_http_status, next_attempt_at
+FROM webhook_outbox
+WHERE status <> 'DELIVERED'
+ORDER BY id;
 ```
 
 ## 9. Probar webhooks sin un sistema cliente
@@ -168,4 +194,4 @@ HTTPServer(('0.0.0.0', 9999), H).serve_forever()"
 PAYMENT_CALLBACK_URL=http://localhost:9999/ WEBHOOK_SECRET=demo ADMIN_API_KEY=dev-admin-key-change-in-production ./mvnw spring-boot:run
 ```
 
-Responder `500` en el receptor permite observar los reintentos y su registro en la bitácora.
+Responder `500` en el receptor permite observar los reintentos, su registro en la bitácora y el avance del aviso con `GET /admin/webhooks`.

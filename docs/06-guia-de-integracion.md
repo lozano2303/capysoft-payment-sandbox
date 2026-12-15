@@ -1,6 +1,6 @@
 # 06 — Guía de integración
 
-**Producto:** CapySoft Payment Sandbox (CPS) 1.0.0 · **Versión del documento:** 1.0 · **Fecha:** 2026-10-24
+**Producto:** CapySoft Payment Sandbox (CPS) 1.1.0 · **Versión del documento:** 1.1 · **Fecha:** 2026-12-15
 
 Esta guía lleva a un equipo desde cero hasta un flujo de cobro funcional con CPS. Se usa la integración de TuEvento como implementación de referencia.
 
@@ -127,7 +127,9 @@ Ambas exigen la cabecera `X-Api-Key` (un 401 indica que falta o no coincide con 
 
 ## 8. Paso 7 — Reconciliación
 
-Si su sistema estuvo caído y perdió webhooks (CPS solo intenta 3 veces), reconcilie periódicamente las órdenes pendientes con `GET /public/payments/{paymentId}`.
+CPS hace hasta 9 intentos por aviso durante unas 24 h y lo guarda en su *outbox*, así que una caída corta de su sistema no pierde avisos. Pero si el aviso agotó los intentos (queda `DEAD`), o si prefiere no esperar, reconcilie periódicamente las órdenes pendientes con `GET /public/payments/{paymentId}`. Un aviso `DEAD` también se puede reenviar con `POST /admin/webhooks/{eventId}/resend` (ver [04 §6](04-webhooks.md#6-respuesta-esperada-y-reintentos)).
+
+Use `sequence` (consecutivo por pago, desde 1) para descartar avisos más viejos que el último que aplicó, por ejemplo tras un reenvío, y `eventId` para ignorar duplicados.
 
 ## 9. Lista de verificación de la integración
 

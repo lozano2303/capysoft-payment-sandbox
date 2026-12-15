@@ -20,6 +20,10 @@ public class WebhookDeliveryLogEntity {
     
     @Column(nullable = false, length = 50)
     private String eventId;
+
+    /** Nula en los registros anteriores a ADR-007. */
+    @Column(length = 50)
+    private String paymentId;
     
     @Column(nullable = false)
     private Integer attemptNumber;

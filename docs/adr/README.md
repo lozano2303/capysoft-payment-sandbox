@@ -10,3 +10,4 @@ Formato: contexto → decisión → consecuencias (Michael Nygard). Un ADR acept
 | [004](ADR-004-checkout-hospedado.md) | Checkout hospedado servido por la pasarela | Aceptado |
 | [005](ADR-005-arquitectura-hexagonal.md) | Arquitectura hexagonal con puertos de salida | Aceptado |
 | [006](ADR-006-api-key-admin-y-checkout-publico.md) | API key en `/admin` y endpoints públicos dedicados para el checkout | Aceptado (modifica 004) |
+| [007](ADR-007-outbox-de-webhooks.md) | Outbox de webhooks: entrega persistente, ordenada y desacoplada del checkout | Aceptado (modifica 003) |

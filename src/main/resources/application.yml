@@ -32,7 +32,15 @@ webhook:
   read-timeout-ms: ${WEBHOOK_READ_TIMEOUT_MS:5000}
   retry:
     # Espera antes de cada reintento; intentos totales = elementos + 1
-    backoff-ms: ${WEBHOOK_RETRY_BACKOFF_MS:2000,10000}
+    # Por defecto: 2 s, 10 s, 1 min, 5 min, 30 min, 2 h, 6 h y 15 h (9 intentos, unas 24 h)
+    backoff-ms: ${WEBHOOK_RETRY_BACKOFF_MS:2000,10000,60000,300000,1800000,7200000,21600000,54000000}
+  dispatch:
+    # Despachador del outbox (ADR-007): las pruebas de integración lo apagan
+    enabled: ${WEBHOOK_DISPATCH_ENABLED:true}
+    interval-ms: ${WEBHOOK_DISPATCH_INTERVAL_MS:1000}
+    batch-size: ${WEBHOOK_DISPATCH_BATCH_SIZE:50}
+    # Reserva de cada aviso reclamado; si la pasarela muere, al vencer se reintenta
+    lease-ms: ${WEBHOOK_DISPATCH_LEASE_MS:60000}
 
 gateway:
   admin:

@@ -1,6 +1,6 @@
 # 03 — Referencia de la API
 
-**Producto:** CapySoft Payment Sandbox (CPS) 1.0.0 · **Versión del documento:** 1.1 · **Fecha:** 2026-10-24
+**Producto:** CapySoft Payment Sandbox (CPS) 1.1.0 · **Versión del documento:** 1.2 · **Fecha:** 2026-12-15
 
 ---
 
@@ -167,6 +167,53 @@ curl -X POST -H "X-Api-Key: $KEY" http://localhost:4001/admin/payments/fake_3f2b
 ```
 
 `GET /admin/payments` devuelve todos los pagos, sin paginación ni orden garantizado.
+
+### 5.1 Avisos de webhook (*outbox*)
+
+| Método y ruta | Descripción | Respuestas |
+|---|---|---|
+| `GET /admin/webhooks` | Lista los avisos del *outbox*, del más reciente al más antiguo | 200; 400 si `status` o `limit` son inválidos; 401 sin clave |
+| `POST /admin/webhooks/{eventId}/resend` | Vuelve a poner en `PENDING` un aviso `DEAD` o `DELIVERED` | 202 reencolado; 404 si el `eventId` no existe; 409 si ya está `PENDING`; 401 sin clave |
+
+Parámetros de `GET /admin/webhooks` (todos opcionales):
+
+| Parámetro | Descripción |
+|---|---|
+| `status` | `PENDING`, `DELIVERED` o `DEAD` (sin distinguir mayúsculas) |
+| `paymentId` | Solo los avisos de ese pago |
+| `limit` | Máximo de resultados; por defecto 100, entre 1 y 500 |
+
+Cada elemento de la respuesta no incluye el cuerpo del aviso:
+
+```json
+[
+  {
+    "eventId": "5b0e9a52-7f0c-4a8a-9a3e-0c1d2e3f4a5b",
+    "paymentId": "fake_3f2b7a0e-9c1d-4e8f-a6b5-1d2c3e4f5a6b",
+    "sequence": 2,
+    "eventType": "payment.approved",
+    "status": "DELIVERED",
+    "attempts": 1,
+    "lastHttpStatus": 200,
+    "lastError": null,
+    "nextAttemptAt": "2026-12-15T15:05:11.100Z",
+    "createdAt": "2026-12-15T15:05:10.987Z",
+    "deliveredAt": "2026-12-15T15:05:11.250Z"
+  }
+]
+```
+
+El reenvío usa el mismo `eventId`, la misma `sequence` y los mismos bytes: es una nueva entrega del mismo aviso, no un aviso nuevo. Reintenta desde cero (`attempts = 0`). No respeta el orden con respecto a avisos posteriores que ya se entregaron (ver [04 §7](04-webhooks.md#7-garantías-de-entrega-e-idempotencia)). Mientras el aviso reenviado está `PENDING`, los avisos posteriores pendientes del mismo pago esperan detrás de él (hasta unas 24 h si el receptor sigue rechazándolo).
+
+```bash
+KEY=dev-admin-key-change-in-production
+# Avisos que agotaron los intentos
+curl -H "X-Api-Key: $KEY" "http://localhost:4001/admin/webhooks?status=DEAD"
+# Avisos de un pago
+curl -H "X-Api-Key: $KEY" "http://localhost:4001/admin/webhooks?paymentId=fake_3f2b..."
+# Reenviar uno
+curl -X POST -H "X-Api-Key: $KEY" http://localhost:4001/admin/webhooks/5b0e9a52-7f0c-4a8a-9a3e-0c1d2e3f4a5b/resend
+```
 
 ## 6. Errores
 

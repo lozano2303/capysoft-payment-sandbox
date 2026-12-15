@@ -21,10 +21,12 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import com.capysoft.fakepaymentgateway.config.SchedulingConfig;
 import com.capysoft.fakepaymentgateway.application.dto.response.PaymentResponse;
 import com.capysoft.fakepaymentgateway.application.usecase.ApprovePaymentUseCase;
 import com.capysoft.fakepaymentgateway.application.usecase.CancelPaymentUseCase;
@@ -36,11 +38,13 @@ import com.capysoft.fakepaymentgateway.application.usecase.RefundPaymentUseCase;
 import com.capysoft.fakepaymentgateway.domain.model.InvalidStatusTransitionException;
 import com.capysoft.fakepaymentgateway.domain.model.PaymentMethod;
 import com.capysoft.fakepaymentgateway.domain.model.PaymentStatus;
+import com.capysoft.fakepaymentgateway.application.port.out.WebhookOutboxPort;
 import com.capysoft.fakepaymentgateway.domain.repository.PaymentRepository;
 
 /**
  * Contrato HTTP: controladores, manejo de errores (L-02) y protección de /admin (L-03).
  */
+@Import(SchedulingConfig.class)
 @WebMvcTest(properties = "gateway.admin.api-key=test-admin-key-0123456789")
 class PaymentApiTest {
 
@@ -59,6 +63,7 @@ class PaymentApiTest {
     @MockitoBean private CancelPaymentUseCase cancelPaymentUseCase;
     @MockitoBean private RefundPaymentUseCase refundPaymentUseCase;
     @MockitoBean private PaymentRepository paymentRepository;
+    @MockitoBean private WebhookOutboxPort webhookOutboxPort;
 
     private PaymentResponse pending() {
         Instant now = Instant.parse("2026-10-24T15:04:05Z");
