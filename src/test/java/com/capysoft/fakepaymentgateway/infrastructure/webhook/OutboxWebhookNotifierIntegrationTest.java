@@ -48,7 +48,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
     "gateway.admin.api-key=test-admin-key-0123456789",
     "webhook.dispatch.enabled=false"
 })
-class OutboxWebhookNotifierIT extends PostgresIntegrationTest {
+class OutboxWebhookNotifierIntegrationTest extends PostgresIntegrationTest {
 
     @Autowired private CreatePaymentUseCase createPaymentUseCase;
     @Autowired private ApprovePaymentUseCase approvePaymentUseCase;
