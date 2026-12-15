@@ -3,7 +3,9 @@ package com.capysoft.fakepaymentgateway.infrastructure.persistence;
 import java.time.Instant;
 import java.util.List;
 
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -31,4 +33,26 @@ public interface WebhookOutboxJpaRepository extends JpaRepository<WebhookOutboxE
             FOR UPDATE OF o SKIP LOCKED
             """, nativeQuery = true)
     List<WebhookOutboxEntity> lockDue(@Param("now") Instant now, @Param("limit") int limit);
+
+    /** Filtros opcionales ({@code null} = sin filtro), del más reciente al más antiguo. */
+    @Query("""
+            select o from WebhookOutboxEntity o
+            where (:status is null or o.status = :status)
+              and (:paymentId is null or o.paymentId = :paymentId)
+            order by o.id desc
+            """)
+    List<WebhookOutboxEntity> search(@Param("status") WebhookOutboxEntity.Status status,
+                                     @Param("paymentId") String paymentId, Pageable pageable);
+
+    /** Reencola solo si no está ya PENDING; devuelve las filas tocadas. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            update WebhookOutboxEntity o
+            set o.status = com.capysoft.fakepaymentgateway.infrastructure.persistence.WebhookOutboxEntity.Status.PENDING,
+                o.attempts = 0, o.nextAttemptAt = :now
+            where o.eventId = :eventId and o.status <> com.capysoft.fakepaymentgateway.infrastructure.persistence.WebhookOutboxEntity.Status.PENDING
+            """)
+    int reschedule(@Param("eventId") String eventId, @Param("now") Instant now);
+
+    boolean existsByEventId(String eventId);
 }

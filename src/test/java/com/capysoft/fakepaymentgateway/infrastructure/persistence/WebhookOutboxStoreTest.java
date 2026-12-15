@@ -1,5 +1,7 @@
 package com.capysoft.fakepaymentgateway.infrastructure.persistence;
 
+import com.capysoft.fakepaymentgateway.application.dto.response.WebhookOutboxResponse;
+import com.capysoft.fakepaymentgateway.application.port.out.WebhookOutboxPort.ResendResult;
 import com.capysoft.fakepaymentgateway.support.PostgresIntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -165,5 +167,82 @@ class WebhookOutboxStoreTest extends PostgresIntegrationTest {
         assertEquals(1, entregado.getAttempts());
         assertEquals(204, entregado.getLastHttpStatus());
         assertEquals(despues, entregado.getDeliveredAt());
+    }
+
+    @Test
+    void reenviarUnMuertoLoVuelvePendienteConCeroIntentos() {
+        String payload = "{\"eventId\":\"evt-1\", \"nota\":\"ñandú\"}";
+        store.insert("evt-1", "p1", 3, "payment.approved", payload, AHORA);
+        OutboxMessage mensaje = store.claimDue(AHORA, 50, RESERVA).get(0);
+        store.markDead(mensaje.id(), 500, "boom");
+        Instant despues = AHORA.plusSeconds(3600);
+
+        ResendResult resultado = store.resend("evt-1", despues);
+        entityManager.flush();
+        entityManager.clear();
+
+        assertEquals(ResendResult.RESCHEDULED, resultado);
+        WebhookOutboxEntity fila = repository.findById(mensaje.id()).orElseThrow();
+        assertEquals(WebhookOutboxEntity.Status.PENDING, fila.getStatus());
+        assertEquals(0, fila.getAttempts());
+        assertEquals(despues, fila.getNextAttemptAt());
+        assertEquals(payload, fila.getPayload());
+        assertEquals(3, fila.getSequence());
+        assertEquals("evt-1", fila.getEventId());
+    }
+
+    @Test
+    void reenviarUnEntregadoLoVuelvePendiente() {
+        store.insert("evt-1", "p1", 1, "payment.approved", "{}", AHORA);
+        OutboxMessage mensaje = store.claimDue(AHORA, 50, RESERVA).get(0);
+        store.markDelivered(mensaje.id(), 200, AHORA);
+
+        assertEquals(ResendResult.RESCHEDULED, store.resend("evt-1", AHORA.plusSeconds(5)));
+        entityManager.flush();
+        entityManager.clear();
+
+        WebhookOutboxEntity fila = repository.findById(mensaje.id()).orElseThrow();
+        assertEquals(WebhookOutboxEntity.Status.PENDING, fila.getStatus());
+        assertEquals(0, fila.getAttempts());
+        assertEquals(AHORA.plusSeconds(5), fila.getNextAttemptAt());
+    }
+
+    @Test
+    void reenviarUnPendienteDevuelveAlreadyPending() {
+        store.insert("evt-1", "p1", 1, "payment.approved", "{}", AHORA);
+
+        assertEquals(ResendResult.ALREADY_PENDING, store.resend("evt-1", AHORA.plusSeconds(5)));
+    }
+
+    @Test
+    void reenviarInexistenteDevuelveNotFound() {
+        assertEquals(ResendResult.NOT_FOUND, store.resend("no-existe", AHORA));
+    }
+
+    @Test
+    void buscarFiltraPorEstadoYPagoYOrdenaDelMasReciente() {
+        store.insert("evt-1", "p1", 1, "payment.processing", "{}", AHORA);
+        store.insert("evt-2", "p1", 2, "payment.approved", "{}", AHORA);
+        store.insert("evt-3", "p2", 1, "payment.processing", "{}", AHORA);
+        List<OutboxMessage> lote = store.claimDue(AHORA, 50, RESERVA);
+        lote.stream().filter(m -> m.eventId().equals("evt-1")).findFirst()
+                .ifPresent(m -> store.markDead(m.id(), 500, "boom"));
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(store.find(null, null, 10)).extracting(WebhookOutboxResponse::eventId)
+                .containsExactly("evt-3", "evt-2", "evt-1");
+        assertThat(store.find("DEAD", null, 10)).extracting(WebhookOutboxResponse::eventId)
+                .containsExactly("evt-1");
+        assertThat(store.find(null, "p1", 10)).extracting(WebhookOutboxResponse::eventId)
+                .containsExactly("evt-2", "evt-1");
+        assertThat(store.find("PENDING", "p1", 10)).extracting(WebhookOutboxResponse::eventId)
+                .containsExactly("evt-2");
+        assertThat(store.find(null, null, 2)).hasSize(2);
+        WebhookOutboxResponse muerto = store.find("DEAD", null, 10).get(0);
+        assertEquals("DEAD", muerto.status());
+        assertEquals(1, muerto.attempts());
+        assertEquals(500, muerto.lastHttpStatus());
+        assertEquals("p1", muerto.paymentId());
     }
 }

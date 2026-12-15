@@ -1,5 +1,8 @@
 package com.capysoft.fakepaymentgateway.infrastructure.persistence;
 
+import com.capysoft.fakepaymentgateway.application.dto.response.WebhookOutboxResponse;
+import com.capysoft.fakepaymentgateway.application.port.out.WebhookOutboxPort;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -12,7 +15,7 @@ import java.util.List;
  * La hora siempre llega como parámetro; nunca se usa now() de la base.
  */
 @Component
-public class WebhookOutboxStore {
+public class WebhookOutboxStore implements WebhookOutboxPort {
 
     private static final int MAX_ERROR_LENGTH = 1000;
 
@@ -70,6 +73,30 @@ public class WebhookOutboxStore {
     public void markDead(long id, Integer httpStatus, String error) {
         WebhookOutboxEntity entity = recordAttempt(id, httpStatus, error);
         entity.setStatus(WebhookOutboxEntity.Status.DEAD);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<WebhookOutboxResponse> find(String status, String paymentId, int limit) {
+        WebhookOutboxEntity.Status filter = status == null ? null : WebhookOutboxEntity.Status.valueOf(status);
+        return repository.search(filter, paymentId, PageRequest.of(0, limit)).stream()
+                .map(WebhookOutboxStore::toResponse)
+                .toList();
+    }
+
+    @Override
+    @Transactional
+    public ResendResult resend(String eventId, Instant now) {
+        if (repository.reschedule(eventId, now) > 0) {
+            return ResendResult.RESCHEDULED;
+        }
+        return repository.existsByEventId(eventId) ? ResendResult.ALREADY_PENDING : ResendResult.NOT_FOUND;
+    }
+
+    private static WebhookOutboxResponse toResponse(WebhookOutboxEntity e) {
+        return new WebhookOutboxResponse(e.getEventId(), e.getPaymentId(), e.getSequence(), e.getEventType(),
+                e.getStatus().name(), e.getAttempts(), e.getLastHttpStatus(), e.getLastError(),
+                e.getNextAttemptAt(), e.getCreatedAt(), e.getDeliveredAt());
     }
 
     private WebhookOutboxEntity recordAttempt(long id, Integer httpStatus, String error) {
