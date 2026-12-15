@@ -12,8 +12,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import java.io.IOException;
-import java.math.BigDecimal;
-import java.time.Instant;
+import java.nio.charset.StandardCharsets;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,30 +22,26 @@ import org.springframework.http.HttpStatus;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestTemplate;
 
-import com.capysoft.fakepaymentgateway.domain.event.PaymentStatusChanged;
-import com.capysoft.fakepaymentgateway.domain.model.Money;
-import com.capysoft.fakepaymentgateway.domain.model.PaymentStatus;
+import com.capysoft.fakepaymentgateway.infrastructure.persistence.OutboxMessage;
 import com.capysoft.fakepaymentgateway.infrastructure.persistence.WebhookDeliveryLogEntity;
 import com.capysoft.fakepaymentgateway.infrastructure.persistence.WebhookDeliveryLogRepository;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
 class WebhookDeliveryClientTest {
 
     private static final String URL = "http://client.test/webhooks/payment";
     private static final String SECRET = "test-secret";
 
+    // Espacios, salto de línea y no-ASCII a propósito: deben viajar byte a byte, sin re-serializar
+    private static final String PAYLOAD = "{\"eventId\":\"5b0e9a52-7f0c-4a8a-9a3e-0c1d2e3f4a5b\", \"event\":\"payment.approved\",\n"
+        + " \"paymentId\":\"fake_123\",\"sequence\":2,\"status\":\"APPROVED\",\"amount\":150000.0000,"
+        + "\"currency\":\"COP\",\"nota\":\"ñandú\",\"timestamp\":\"2026-10-24T15:05:10Z\"}";
+
     private MockRestServiceServer server;
     private WebhookDeliveryLogRepository logRepository;
     private WebhookDeliveryClient client;
 
-    private final PaymentStatusChanged event = new PaymentStatusChanged(
-        "5b0e9a52-7f0c-4a8a-9a3e-0c1d2e3f4a5b",
-        "fake_123",
-        PaymentStatus.APPROVED,
-        new Money(new BigDecimal("150000.0000"), "COP"),
-        Instant.parse("2026-10-24T15:05:10Z")
+    private final OutboxMessage message = new OutboxMessage(
+        11L, "5b0e9a52-7f0c-4a8a-9a3e-0c1d2e3f4a5b", "fake_123", 2, "payment.approved", PAYLOAD, 0
     );
 
     @BeforeEach
@@ -54,16 +49,13 @@ class WebhookDeliveryClientTest {
         RestTemplate restTemplate = new RestTemplate();
         server = MockRestServiceServer.bindTo(restTemplate).build();
         logRepository = mock(WebhookDeliveryLogRepository.class);
-        ObjectMapper objectMapper = new ObjectMapper()
-            .registerModule(new JavaTimeModule())
-            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
-        client = new WebhookDeliveryClient(restTemplate, objectMapper, logRepository, URL, SECRET);
+        client = new WebhookDeliveryClient(restTemplate, logRepository, URL, SECRET);
     }
 
     @Test
     void firmaCoincideConVectorHmacSha256Conocido() throws Exception {
         // Vector de RFC 4231, caso 2: clave "Jefe", mensaje "what do ya want for nothing?"
-        WebhookDeliveryClient rfcClient = new WebhookDeliveryClient(null, null, null, URL, "Jefe");
+        WebhookDeliveryClient rfcClient = new WebhookDeliveryClient(null, null, URL, "Jefe");
 
         assertThat(rfcClient.sign("what do ya want for nothing?"))
             .isEqualTo("5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843");
@@ -71,21 +63,19 @@ class WebhookDeliveryClientTest {
 
     @Test
     void enviaPayloadFirmadoYRegistraElIntento() throws Exception {
-        String payload = client.buildPayload(event);
         server.expect(requestTo(URL))
             .andExpect(method(HttpMethod.POST))
-            .andExpect(header(WebhookDeliveryClient.SIGNATURE_HEADER, client.sign(payload)))
-            .andExpect(content().json("""
-                {"eventId":"5b0e9a52-7f0c-4a8a-9a3e-0c1d2e3f4a5b","event":"payment.approved",
-                 "paymentId":"fake_123","status":"APPROVED","amount":150000.0000,"currency":"COP",
-                 "timestamp":"2026-10-24T15:05:10Z"}
-                """))
+            .andExpect(header(WebhookDeliveryClient.SIGNATURE_HEADER, client.sign(PAYLOAD)))
+            .andExpect(content().bytes(PAYLOAD.getBytes(StandardCharsets.UTF_8)))
             .andRespond(withSuccess());
 
-        assertThat(client.deliver(event, 1)).isTrue();
+        DeliveryResult result = client.deliver(message, 1);
 
+        assertThat(result).isEqualTo(new DeliveryResult(true, 200, null));
         server.verify();
         WebhookDeliveryLogEntity log = capturedLog();
+        assertThat(log.getEventId()).isEqualTo(message.eventId());
+        assertThat(log.getPaymentId()).isEqualTo("fake_123");
         assertThat(log.getAttemptNumber()).isEqualTo(1);
         assertThat(log.getHttpStatus()).isEqualTo(200);
         assertThat(log.getErrorMessage()).isNull();
@@ -95,8 +85,11 @@ class WebhookDeliveryClientTest {
     void respuestaNo2xxEsFalloYRegistraElCodigo() {
         server.expect(requestTo(URL)).andRespond(withStatus(HttpStatus.UNAUTHORIZED));
 
-        assertThat(client.deliver(event, 2)).isFalse();
+        DeliveryResult result = client.deliver(message, 2);
 
+        assertThat(result.delivered()).isFalse();
+        assertThat(result.httpStatus()).isEqualTo(401);
+        assertThat(result.error()).isNotBlank();
         WebhookDeliveryLogEntity log = capturedLog();
         assertThat(log.getAttemptNumber()).isEqualTo(2);
         assertThat(log.getHttpStatus()).isEqualTo(401);
@@ -106,8 +99,11 @@ class WebhookDeliveryClientTest {
     void errorDeRedEsFalloSinCodigoHttp() {
         server.expect(requestTo(URL)).andRespond(request -> { throw new IOException("Connection refused"); });
 
-        assertThat(client.deliver(event, 1)).isFalse();
+        DeliveryResult result = client.deliver(message, 1);
 
+        assertThat(result.delivered()).isFalse();
+        assertThat(result.httpStatus()).isNull();
+        assertThat(result.error()).contains("Connection refused");
         WebhookDeliveryLogEntity log = capturedLog();
         assertThat(log.getHttpStatus()).isNull();
         assertThat(log.getErrorMessage()).contains("Connection refused");
@@ -119,7 +115,7 @@ class WebhookDeliveryClientTest {
             .thenThrow(new IllegalStateException("db down"));
         server.expect(requestTo(URL)).andRespond(withServerError());
 
-        assertThat(client.deliver(event, 1)).isFalse();
+        assertThat(client.deliver(message, 1).delivered()).isFalse();
     }
 
     private WebhookDeliveryLogEntity capturedLog() {
