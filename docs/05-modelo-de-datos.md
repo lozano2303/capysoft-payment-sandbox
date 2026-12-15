@@ -1,6 +1,6 @@
 # 05 — Modelo de datos
 
-**Producto:** CapySoft Payment Sandbox (CPS) 1.0.0 · **Versión del documento:** 1.0 · **Fecha:** 2026-10-24
+**Producto:** CapySoft Payment Sandbox (CPS) 1.1.0 · **Versión del documento:** 1.1 · **Fecha:** 2026-12-15
 
 ---
 
@@ -97,12 +97,29 @@ erDiagram
     webhook_delivery_logs {
         bigserial id PK
         varchar_50 event_id
+        varchar_50 payment_id "nullable"
         int attempt_number
         int http_status "nullable"
         varchar_1000 error_message "nullable"
         timestamptz sent_at
     }
-    payments ||..o{ webhook_delivery_logs : "event_id (lógica, sin FK)"
+    webhook_outbox {
+        bigserial id PK
+        varchar_50 event_id UK
+        varchar_50 payment_id
+        int sequence "UK con payment_id"
+        varchar_50 event_type
+        text payload
+        varchar_20 status "PENDING, DELIVERED, DEAD"
+        int attempts
+        timestamptz next_attempt_at
+        int last_http_status "nullable"
+        varchar_1000 last_error "nullable"
+        timestamptz created_at
+        timestamptz delivered_at "nullable"
+    }
+    payments ||..o{ webhook_outbox : "payment_id (lógica, sin FK)"
+    payments ||..o{ webhook_delivery_logs : "payment_id (lógica, sin FK)"
 ```
 
 ### 2.1 Tabla `payments`
@@ -126,12 +143,35 @@ erDiagram
 |---|---|---|---|
 | `id` | `bigint` identity | No | Clave técnica |
 | `event_id` | `varchar(50)` | No | `eventId` del webhook |
-| `attempt_number` | `integer` | No | 1, 2 o 3 |
+| `payment_id` | `varchar(50)` | Sí | Pago al que pertenece el aviso; nulo en filas anteriores a la 1.1.0 |
+| `attempt_number` | `integer` | No | 1 a 9 |
 | `http_status` | `integer` | Sí | Código devuelto por el cliente; nulo si hubo error de red |
 | `error_message` | `varchar(1000)` | Sí | Mensaje de la excepción, si la hubo |
 | `sent_at` | `timestamp(6) with time zone` | No | Momento del intento |
 
-> La relación con `payments` es lógica: `payments.webhook_event_id` solo guarda el **último** `eventId`, así que los eventos anteriores de un pago no son trazables desde la tabla de pagos. Agregar `payment_id` a la bitácora está en la hoja de ruta (L-07).
+> La relación con `payments` es lógica. `payments.webhook_event_id` solo guarda el **último** `eventId`, pero desde la 1.1.0 la bitácora guarda `payment_id` (L-07), así que se pueden seguir todos los avisos de un pago. El cuerpo enviado ya no se guarda en la bitácora: queda en `webhook_outbox`.
+
+### 2.3 Tabla `webhook_outbox`
+
+Un aviso por transición de estado, escrito en la misma transacción que el cambio (ADR-007). El cuerpo se guarda tal cual se firma y se envía; cada reintento usa los mismos bytes.
+
+| Columna | Tipo | Nulo | Restricciones | Descripción |
+|---|---|---|---|---|
+| `id` | `bigint` identity | No | PK | Orden global de inserción |
+| `event_id` | `varchar(50)` | No | UNIQUE | El mismo `eventId` del aviso |
+| `payment_id` | `varchar(50)` | No | UNIQUE con `sequence` | Pago al que pertenece |
+| `sequence` | `integer` | No | UNIQUE con `payment_id` | Consecutivo por pago, desde 1 |
+| `event_type` | `varchar(50)` | No | — | p. ej. `payment.approved` |
+| `payload` | `text` | No | — | JSON exacto que se firma y se envía |
+| `status` | `varchar(20)` | No | — | `PENDING`, `DELIVERED` o `DEAD` |
+| `attempts` | `integer` | No | — | Intentos hechos |
+| `next_attempt_at` | `timestamp(6) with time zone` | No | Índice `(status, next_attempt_at)` | Cuándo puede intentarse de nuevo; también hace de reserva mientras un lote se envía |
+| `last_http_status` | `integer` | Sí | — | Código del último intento |
+| `last_error` | `varchar(1000)` | Sí | — | Error del último intento |
+| `created_at` | `timestamp(6) with time zone` | No | — | Creación |
+| `delivered_at` | `timestamp(6) with time zone` | Sí | — | Momento de la entrega |
+
+La tabla solo crece: purgar los avisos entregados queda pendiente (L-15).
 
 ## 3. Máquina de estados
 
@@ -153,7 +193,7 @@ stateDiagram-v2
 | Estado | Significado | Terminal | Acciones posibles |
 |---|---|---|---|
 | `PENDING` | Pago creado, esperando que el usuario lo complete | No | approve, decline, fail, cancel |
-| `PROCESSING` | Autorización en curso | No | (interno; en 1.0.0 dura lo que tarda la petición) |
+| `PROCESSING` | Autorización en curso | No | (interno; dura lo que tarda la petición) |
 | `APPROVED` | Cobro aprobado | No* | refund |
 | `DECLINED` | Rechazado por el emisor | Sí | — |
 | `FAILED` | Error técnico | Sí | — |
@@ -164,7 +204,7 @@ stateDiagram-v2
 
 ## 4. Gestión del esquema
 
-- 1.0.0 usa `ddl-auto: update`: Hibernate crea tablas y columnas nuevas al arrancar, pero no elimina ni renombra.
+- La 1.1.0 usa `ddl-auto: update`: Hibernate crea tablas y columnas nuevas al arrancar, pero no elimina ni renombra.
 - La restricción `CHECK` de `status` se crea con la tabla. Si una base existente se creó antes de la llegada de `REFUNDED`, el `CHECK` antiguo debe recrearse manualmente:
 
   ```sql

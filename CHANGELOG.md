@@ -4,6 +4,31 @@ All notable changes to the fake-payment-gateway are documented here.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-15
+
+### Added — webhook outbox (ADR-007)
+
+- New `webhook_outbox` table: every status change writes its notification in the same transaction as the payment (`Propagation.MANDATORY`). If the transaction rolls back or the process dies before the commit, neither the change nor the notification exists.
+- `WebhookDispatcher` (`@Scheduled`) delivers the pending notifications outside any transaction: batch claimed with `FOR UPDATE SKIP LOCKED` and a short lease, strictly in order per payment, 9 attempts over about 24 h, then `DEAD`. A `DEAD` notification does not block the next ones of the same payment.
+- Webhook body gains the `sequence` field (consecutive per payment, from 1). No other field, header or status code changes.
+- `GET /admin/webhooks` (filters `status`, `paymentId`, `limit`) and `POST /admin/webhooks/{eventId}/resend` (202, 404, 409) to inspect and resend notifications. A resend keeps the same `eventId`, `sequence` and bytes.
+- `webhook_delivery_logs` now stores `payment_id` (L-07).
+- Integration tests with Testcontainers (PostgreSQL 17) for the outbox and its atomicity; they need Docker (L-14). 80 tests in total.
+- New variables: `WEBHOOK_DISPATCH_ENABLED`, `WEBHOOK_DISPATCH_INTERVAL_MS`, `WEBHOOK_DISPATCH_BATCH_SIZE`, `WEBHOOK_DISPATCH_LEASE_MS`.
+- ADR-007 (modifies ADR-003).
+
+### Changed — webhook delivery
+
+- The checkout no longer waits for the client: approve, decline, fail, cancel and refund only write to the database. A notification can arrive up to `WEBHOOK_DISPATCH_INTERVAL_MS` (1 s) later.
+- `WEBHOOK_RETRY_BACKOFF_MS` default is now `2000,10000,60000,300000,1800000,7200000,21600000,54000000` (9 attempts, about 24 h). Name and format are unchanged.
+- State transitions load the payment with a row lock, so two concurrent transitions of one payment are serialized and the second one is rejected by the state machine (400) as before.
+- Delivery is at least once: the client must deduplicate by `eventId`.
+- Docs 02, 03, 04, 05, 07, 08, 09 and 10 updated; L-07, L-13 and L-14 moved to resolved; new L-15 (outbox purge).
+
+### Removed — webhook delivery
+
+- `WebhookRetryScheduler`, the `@Async` retries and the synchronous first attempt in `WebhookNotifierAdapter`. Retries no longer live in memory.
+
 ### Changed — standalone repository
 
 - Moved out of the TuEvento monorepo (`fake-payment-gateway/`) into its own repository, keeping its git history.
@@ -12,6 +37,8 @@ All notable changes to the fake-payment-gateway are documented here.
 - GitHub Actions workflow: tests, package and Docker image build.
 - MIT license.
 - README and docs (02, 06, 07, 08) describe how to run it from this repository instead of the monorepo.
+
+## [1.0.0 + corrections] - 2026-10-24
 
 ### Fixed — L-01 webhook retries blocked the request thread
 

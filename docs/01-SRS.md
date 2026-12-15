@@ -1,6 +1,6 @@
 # 01 — Especificación de Requisitos de Software (SRS)
 
-**Producto:** CapySoft Payment Sandbox (CPS) · **Versión del producto:** 1.0.0
+**Producto:** CapySoft Payment Sandbox (CPS) · **Versión del producto:** 1.1.0
 **Versión del documento:** 1.1 · **Fecha:** 2026-10-24 · **Elaborado por:** CapySoft
 **Estructura de referencia:** ISO/IEC/IEEE 29148:2018 (sucesor de IEEE 830)
 
@@ -204,18 +204,18 @@ CPS DEBE rechazar con `InvalidStatusTransitionException` (HTTP 400) cualquier tr
 | Campo | Descripción |
 |---|---|
 | Descripción | Por cada transición de estado, CPS envía un webhook al sistema cliente. |
-| Contenido | `eventId` (UUID único por transición), `event` (`payment.<estado>`), `paymentId`, `status`, `amount`, `currency`, `timestamp`. |
+| Contenido | `eventId` (UUID único por transición), `event` (`payment.<estado>`), `paymentId`, `sequence` (consecutivo por pago, desde 1), `status`, `amount`, `currency`, `timestamp`. |
 | Firma | Cabecera `X-Signature` = HMAC-SHA256 hexadecimal en minúsculas del cuerpo exacto, con `WEBHOOK_SECRET`. |
 | Éxito | Respuesta HTTP 2xx del cliente. |
 | Prioridad / Estado | Alta / Implementado |
 
 #### RF-10 Reintentos de webhook
 
-CPS DEBE realizar hasta 3 intentos de entrega por evento cuando el cliente no responde 2xx o hay error de red, con espera entre intentos (2 s y 10 s, configurable). El primer intento DEBE ser síncrono; los reintentos NO DEBEN bloquear la petición que originó la transición. Cada intento DEBE tener *timeouts* de conexión y lectura. **Alta / Implementado.**
+CPS DEBE guardar cada aviso en la misma transacción que el cambio de estado (*outbox*) y entregarlo desde un despachador programado, sin bloquear la petición que originó la transición. Cuando el cliente no responde 2xx o hay error de red, CPS DEBE reintentar hasta 9 intentos durante unas 24 h, con esperas configurables (por defecto 2 s, 10 s, 1 min, 5 min, 30 min, 2 h, 6 h y 15 h). Los reintentos DEBEN sobrevivir a un reinicio de CPS y los avisos de un mismo pago DEBEN entregarse en orden. La garantía es *al menos una vez*: el cliente deduplica por `eventId`. Cada intento DEBE tener *timeouts* de conexión y lectura. Un aviso que agota los intentos queda en estado `DEAD` y puede reenviarse desde `/admin/webhooks`. **Alta / Implementado.**
 
 #### RF-11 Auditoría de entregas
 
-CPS DEBE registrar cada intento de entrega con `eventId`, número de intento, código HTTP recibido (si hubo), mensaje de error (si hubo) y fecha de envío. **Media / Implementado.**
+CPS DEBE registrar cada intento de entrega con `eventId`, `paymentId`, número de intento, código HTTP recibido (si hubo), mensaje de error (si hubo) y fecha de envío. **Media / Implementado.**
 
 #### RF-12 Listar pagos
 
@@ -285,7 +285,7 @@ flowchart LR
 | ID | Categoría | Requisito | Estado |
 |---|---|---|---|
 | RNF-01 | Rendimiento | Crear o consultar un pago DEBERÍA responder en < 300 ms (p95) con la base de datos en la misma red. | Implementado (no medido formalmente) |
-| RNF-02 | Rendimiento | Una transición DEBERÍA responder en < 1 s cuando el webhook se entrega al primer intento, y no DEBE esperar a los reintentos cuando falla. | Implementado |
+| RNF-02 | Rendimiento | Una transición DEBERÍA responder en < 1 s y NO DEBE esperar al sistema cliente: el aviso se entrega después, desde el *outbox*. | Implementado |
 | RNF-03 | Disponibilidad | CPS DEBE arrancar sin intervención manual si la base de datos está disponible; el esquema se crea/actualiza solo. | Implementado |
 | RNF-04 | Fiabilidad | Un pago NUNCA DEBE quedar en un estado no permitido por la máquina de estados (restricción en dominio + `CHECK` en base de datos). | Implementado |
 | RNF-05 | Fiabilidad | Cada transición DEBE tener un `eventId` único (restricción `UNIQUE` en BD) que permita la idempotencia en el cliente. | Implementado |
@@ -298,7 +298,7 @@ flowchart LR
 | RNF-12 | Usabilidad | El checkout DEBE ser usable en pantallas móviles desde 360 px de ancho. | Implementado |
 | RNF-13 | Interoperabilidad | El contrato NO DEBE contener conceptos propios de un sistema cliente particular. | Implementado |
 | RNF-14 | Configurabilidad | Puerto, base de datos, URL de webhook, secreto, API key, *timeouts*, *backoff* y nivel de log DEBEN ser configurables por variables de entorno. | Implementado |
-| RNF-15 | Verificabilidad | Las reglas de dominio, los casos de uso, la firma, los reintentos, el control de acceso y el contrato HTTP DEBEN tener pruebas automatizadas ejecutables sin base de datos. | Implementado (53 pruebas) |
+| RNF-15 | Verificabilidad | Las reglas de dominio, los casos de uso, la firma, el *outbox*, el despachador, el control de acceso y el contrato HTTP DEBEN tener pruebas automatizadas automatizadas. | Implementado (80 pruebas; las de integración usan Testcontainers y requieren Docker) |
 
 ### 3.5 Requisitos de base de datos lógica
 
@@ -319,7 +319,7 @@ Ver [05 — Modelo de datos](05-modelo-de-datos.md). Resumen: tabla `payments` (
 | RF-07 | `RefundPaymentUseCase` | `POST /admin/payments/{id}/refund` | CP-10, CP-11 |
 | RF-08 | `PaymentStatus`, `Payment.transitionTo` | — | CP-12 |
 | RF-09 | `WebhookNotifierAdapter`, `WebhookDeliveryClient` | Webhook saliente | CP-13, CP-14 |
-| RF-10 | `WebhookRetryScheduler` | Webhook saliente | CP-15 |
+| RF-10 | `WebhookDispatcher`, `WebhookOutboxStore`, `AdminWebhookController` | Webhook saliente, `/admin/webhooks` | CP-15, CP-28 a CP-31 |
 | RF-11 | `WebhookDeliveryLogEntity` | Tabla `webhook_delivery_logs` | CP-16 |
 | RF-12 | `AdminPaymentController.listPayments` | `GET /admin/payments` | CP-17 |
 | RF-13 | `AdminApiKeyInterceptor` | `/admin/**` | CP-24, CP-25 |
@@ -332,3 +332,4 @@ Ver [05 — Modelo de datos](05-modelo-de-datos.md). Resumen: tabla `payments` (
 |---|---|---|
 | 1.0 | 2026-10-24 | Versión inicial alineada con la release 1.0.0 |
 | 1.1 | 2026-10-24 | RF-10 completo (reintentos asíncronos), RF-13 (API key en `/admin`), RF-14 (errores 4xx), checkout sobre `/public/checkout`, RNF-15 (pruebas automatizadas) |
+| 1.2 | 2026-12-15 | RF-10 pasa a *outbox* con reintentos persistentes y orden por pago (ADR-007); `sequence` en el aviso; RF-11 con `paymentId`; RNF-02 y RNF-15 actualizados |

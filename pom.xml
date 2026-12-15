@@ -14,7 +14,7 @@
     
     <groupId>com.capysoft</groupId>
     <artifactId>fake-payment-gateway</artifactId>
-    <version>1.0.0</version>
+    <version>1.1.0</version>
     <name>Fake Payment Gateway</name>
     <description>Simulated payment gateway for Tu Evento local development</description>
     

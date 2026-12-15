@@ -1,6 +1,6 @@
 # 09 — Seguridad
 
-**Producto:** CapySoft Payment Sandbox (CPS) 1.0.0 · **Versión del documento:** 1.1 · **Fecha:** 2026-10-24
+**Producto:** CapySoft Payment Sandbox (CPS) 1.1.0 · **Versión del documento:** 1.2 · **Fecha:** 2026-12-15
 
 ---
 
@@ -28,7 +28,7 @@ Al no existir datos de titular de tarjeta, PCI-DSS no aplica. Los integradores *
 | Control de acceso administrativo | `X-Api-Key` obligatoria en `/admin/**`, comparada en tiempo constante. La clave no tiene valor por defecto (*fail-closed*): sin ella, vacía o con menos de 16 caracteres, CPS no arranca; advertencia si se usa la clave de desarrollo |
 | Separación pagador / comercio | El checkout solo puede aprobar, rechazar, fallar o cancelar (`/public/checkout`); reembolsar y listar requieren la API key |
 | Errores sin filtración | Los 500 responden `Unexpected error`; el detalle va solo al log |
-| Resiliencia del HTTP saliente | *Timeouts* de 3 s / 5 s y reintentos fuera del hilo de la petición |
+| Resiliencia del HTTP saliente | *Timeouts* de 3 s / 5 s y entrega desde el *outbox*, fuera de la petición |
 | Idempotencia | `eventId` único por transición, garantizado con `UNIQUE` en BD |
 | Integridad del estado | Máquina de estados en el dominio + `CHECK` en BD |
 | Validación de entrada | Bean Validation en `CreatePaymentRequest`; invariantes en `Money`; longitudes de columna |
@@ -44,10 +44,10 @@ Al no existir datos de titular de tarjeta, PCI-DSS no aplica. Los integradores *
 | **S**uplantación | Un tercero llama a `/admin/**` y reembolsa o lista pagos | API key en `X-Api-Key` (ADR-006) | Bajo | Rotación de claves por comercio en 2.0.0 |
 | **S**uplantación | Un tercero decide el desenlace de un pago ajeno desde el checkout | El `paymentId` es un UUID v4 no enumerable; el listado requiere API key; solo aplica a pagos `PENDING` | Bajo | Token de checkout de un solo uso (2.0.0) |
 | **T**ampering | Alteración del webhook en tránsito | HMAC; TLS en el despliegue | Bajo | — |
-| **R**epudio | No saber si un webhook se envió | Bitácora `webhook_delivery_logs` | Bajo | Agregar `payment_id` a la bitácora (L-07) |
+| **R**epudio | No saber si un webhook se envió | Bitácora `webhook_delivery_logs` con `payment_id` y `webhook_outbox` con el estado de cada aviso | Bajo | — |
 | **I**nformation disclosure | Enumerar pagos con `GET /admin/payments` | API key | Bajo | — |
 | **I**nformation disclosure | Mensajes de excepción en respuestas 500 | Mensaje genérico; detalle solo en log | Bajo | — |
-| **D**enial of service | URL de webhook lenta bloquea hilos | *Timeouts* + reintentos asíncronos | Bajo | *Outbox* persistente (L-13) |
+| **D**enial of service | URL de webhook lenta bloquea hilos | *Timeouts* + entrega desde el *outbox* persistente (ADR-007) | Bajo | Purga del *outbox* (L-15) |
 | **D**enial of service | Creación masiva de pagos | Ninguna | Medio | *Rate limiting* en ingress |
 | **E**levation of privilege | — | No hay roles | N/A | — |
 | Repetición (*replay*) | Reenviar un webhook capturado | Idempotencia por `eventId` en el cliente | Bajo | Cabecera de *timestamp* firmada (L-10) |

@@ -1,6 +1,6 @@
 # 08 — Plan de pruebas
 
-**Producto:** CapySoft Payment Sandbox (CPS) 1.0.0 · **Versión del documento:** 1.0 · **Fecha:** 2026-10-24
+**Producto:** CapySoft Payment Sandbox (CPS) 1.1.0 · **Versión del documento:** 1.1 · **Fecha:** 2026-12-15
 **Estructura de referencia:** ISO/IEC/IEEE 29119-3 (simplificada)
 
 ---
@@ -11,11 +11,11 @@ Verificar que CPS cumple los requisitos del [SRS](01-SRS.md) y que un sistema cl
 
 ## 2. Estado actual
 
-CPS tiene **53 pruebas automatizadas** en 9 clases, que se ejecutan con `./mvnw test` en unos 15 s y **no requieren base de datos ni red**. Se complementan con pruebas manuales extremo a extremo a través de la plataforma TuEvento (sección 6). La integración con PostgreSQL real todavía se verifica de forma manual (L-14).
+CPS tiene **80 pruebas automatizadas** en 11 clases, que se ejecutan con `./mvnw test`. Las de dominio, casos de uso, firma, despachador y API no necesitan base de datos ni red; las de integración (19 pruebas, en `WebhookOutboxStoreTest` y `OutboxWebhookNotifierIntegrationTest`) usan PostgreSQL 17 con **Testcontainers** y **necesitan Docker en marcha**. Se complementan con pruebas manuales extremo a extremo a través de la plataforma TuEvento (sección 6) y con las pruebas de caída del ADR-007, que se hacen a mano contra un receptor de webhooks que se apaga a voluntad.
 
 ```text
 ./mvnw test
-Tests run: 53, Failures: 0, Errors: 0, Skipped: 0 — BUILD SUCCESS
+Tests run: 80, Failures: 0, Errors: 0, Skipped: 0 — BUILD SUCCESS
 ```
 
 | Clase de prueba | Pruebas | Qué verifica |
@@ -25,9 +25,11 @@ Tests run: 53, Failures: 0, Errors: 0, Skipped: 0 — BUILD SUCCESS
 | `domain.model.MoneyTest` | 4 | Normalización de moneda, montos negativos o nulos, moneda vacía, igualdad sin importar la escala |
 | `application.usecase.PaymentUseCasesTest` | 9 | Cada caso de uso: persistencia, webhooks emitidos y en qué orden, reembolso inválido sin persistir ni notificar, pago inexistente |
 | `infrastructure.webhook.WebhookDeliveryClientTest` | 5 | Firma contra el vector RFC 4231, payload y cabecera exactos, registro de 2xx, no-2xx y error de red, tolerancia a fallas de la bitácora |
-| `infrastructure.webhook.WebhookRetryTest` | 5 | El notificador solo reintenta si falla el primer intento; cantidad de intentos; corte al tener éxito; lectura del *backoff* desde la configuración |
-| `infrastructure.webhook.WebhookRetryAsyncTest` | 1 | Con el proxy real de Spring, los reintentos corren en otro hilo y la llamada vuelve de inmediato (L-01) |
+| `infrastructure.webhook.WebhookDispatcherTest` | 6 | Entrega exitosa marca `DELIVERED`; un fallo reprograma con la espera del intento; al agotar las esperas pasa a `DEAD`; número de intento enviado; el ciclo se detiene tras el máximo de vueltas |
+| `infrastructure.persistence.WebhookOutboxStoreTest` | 15 | *(Testcontainers)* `sequence` por pago y su restricción única; reserva del lote (un solo pendiente por pago, reserva vencida, `DEAD` que no bloquea, lote máximo); resultado de cada intento; reenvío; consulta con filtros |
+| `infrastructure.webhook.OutboxWebhookNotifierIntegrationTest` | 4 | *(Testcontainers)* Aprobar deja dos avisos en orden con `sequence`; si la transacción revierte no queda aviso; notificar fuera de transacción falla; transiciones concurrentes dejan una sola secuencia |
 | `infrastructure.security.AdminApiKeyInterceptorTest` | 2 | La aplicación no arranca con la API key vacía o con menos de 16 caracteres |
+| `interfaces.rest.AdminWebhookApiTest` | 8 | `GET` y `POST` de `/admin/webhooks`: 401 sin clave, filtros y límite, 400 por `status` o `limit` inválidos, reenvío 202, 404 y 409 |
 | `interfaces.rest.PaymentApiTest` | 18 | Contrato HTTP de las tres superficies, códigos 400/401/404/415/500, detalle de validación, checkout sin clave y sin reembolso, preflight CORS, intentos de evadir la API key con rutas codificadas o *matrix params* |
 
 ## 3. Estrategia por niveles
@@ -36,10 +38,10 @@ Tests run: 53, Failures: 0, Errors: 0, Skipped: 0 — BUILD SUCCESS
 |---|---|---|---|
 | Unitarias de dominio | `PaymentStatus`, `Payment`, `Money` (sin Spring) | JUnit 5, AssertJ | Alta |
 | Casos de uso | Cada `*UseCase` con repositorio y notificador simulados | JUnit 5, Mockito | Alta |
-| Firma de webhook | `WebhookNotifierAdapter.generateSignature` contra vectores conocidos | JUnit 5 | Alta |
+| Firma de webhook | `WebhookDeliveryClient` contra vectores conocidos | JUnit 5 | Alta |
 | API (slice web) | Controladores + `GlobalExceptionHandler` | `@WebMvcTest`, MockMvc | Media |
-| Integración con BD | Adaptador JPA, restricciones `CHECK`/`UNIQUE` | `@DataJpaTest` + Testcontainers PostgreSQL | Media |
-| Webhook extremo a extremo | Entrega, reintentos y bitácora contra un receptor HTTP | WireMock / MockWebServer | Media |
+| Integración con BD | *Outbox* (reserva, secuencia, restricciones `UNIQUE`), atomicidad de la transacción | Spring Boot Test + Testcontainers PostgreSQL (requiere Docker) | Alta |
+| Webhook extremo a extremo | Entrega, reintentos, orden y caídas contra un receptor HTTP que se apaga (ADR-007) | Receptor mínimo + `docker compose kill` | Media |
 | Checkout | Flujo en `pay.html` | Manual; Playwright a futuro | Baja |
 | Contrato con el cliente | Backend TuEvento ↔ CPS | Prueba manual guiada (sección 6) | Alta |
 
@@ -67,7 +69,7 @@ Tests run: 53, Failures: 0, Errors: 0, Skipped: 0 — BUILD SUCCESS
 | CP-12 | RF-08 | Transiciones inválidas | approve sobre `APPROVED`; cancel sobre `DECLINED`; decline sobre `CANCELLED` | 400 en todos; estado sin cambios |
 | CP-13 | RF-09 | Firma correcta | Recalcular HMAC-SHA256 del cuerpo con el secreto | Coincide con `X-Signature` |
 | CP-14 | RF-09 | Firma con secreto distinto | Configurar el receptor con otro secreto | El receptor rechaza (401) y CPS registra intentos con `http_status=401` |
-| CP-15 | RF-10 | Reintentos | Receptor responde 500 | 3 registros en `webhook_delivery_logs` para el mismo `eventId`, separados ~2 s y ~10 s |
+| CP-15 | RF-10 | Reintentos | Receptor responde 500 | Un registro por intento en `webhook_delivery_logs` para el mismo `eventId` y su `payment_id`, separados según el calendario de espera (2 s, 10 s, 1 min…); el aviso sigue `PENDING` en `webhook_outbox` |
 | CP-16 | RF-11 | Auditoría | Cualquier transición con receptor activo | Registro con `attempt_number=1`, `http_status=200` |
 | CP-17 | RF-12 | Listar | Crear 3 pagos y `GET /admin/payments` | Arreglo con al menos esos 3 |
 | CP-18 | IU-01, IU-02 | Checkout muestra el pago | Abrir `/pay.html?id={id}` | Estado, monto en formato moneda, método, referencia y fechas |
@@ -80,7 +82,10 @@ Tests run: 53, Failures: 0, Errors: 0, Skipped: 0 — BUILD SUCCESS
 | CP-25 | RF-13 | `/admin` con clave válida | `GET /admin/payments` y `POST …/refund` con `X-Api-Key` correcta | 200 |
 | CP-26 | RF-14 | Error interno sin filtrar detalles | Provocar una excepción no controlada | 500 con `message: "Unexpected error"`; el detalle solo en el log |
 | CP-27 | IU-03 | El checkout no puede reembolsar | `POST /public/checkout/{id}/refund` | 4xx; el caso de uso de reembolso no se ejecuta |
-| CP-28 | RF-10, RNF-02 | Reintentos sin bloquear | Receptor caído; aprobar un pago | La petición responde sin esperar los ~12 s de *backoff*; los intentos 2 y 3 aparecen después en la bitácora |
+| CP-28 | RF-10, RNF-02 | Reintentos sin bloquear | Receptor caído; aprobar un pago | La petición responde en menos de 1 s; el aviso se entrega solo cuando el receptor vuelve, dentro de las 24 h |
+| CP-29 | RF-10 | Orden por pago | Receptor que falla la primera petición; aprobar un pago | Llegan `PROCESSING` (`sequence` 1) y después `APPROVED` (`sequence` 2); `APPROVED` espera a que se entregue `PROCESSING` |
+| CP-30 | RF-10 | Pasarela reiniciada con avisos pendientes | Receptor caído; aprobar; `docker compose kill fake-payment-gateway` y volver a levantar; encender el receptor | Al volver, CPS retoma los avisos pendientes |
+| CP-31 | RF-10 | Reenvío manual | `POST /admin/webhooks/{eventId}/resend` sobre un aviso `DEAD` o `DELIVERED` | 202; el receptor recibe el mismo `eventId`, `sequence` y firma; 404 si no existe, 409 si ya está `PENDING` |
 
 ## 6. Prueba de aceptación extremo a extremo (TuEvento)
 
@@ -103,7 +108,9 @@ Tests run: 53, Failures: 0, Errors: 0, Skipped: 0 — BUILD SUCCESS
 | CP-01, CP-02, CP-03, CP-04, CP-05 | `PaymentApiTest`, `PaymentUseCasesTest` |
 | CP-06 … CP-12 | `PaymentUseCasesTest`, `PaymentTest`, `PaymentStatusTest`, `PaymentApiTest` |
 | CP-13, CP-14, CP-16 | `WebhookDeliveryClientTest` (con el receptor simulado por `MockRestServiceServer`) |
-| CP-15, CP-28 | `WebhookRetryTest`, `WebhookRetryAsyncTest` |
+| CP-15, CP-28 | `WebhookDispatcherTest`, `WebhookOutboxStoreTest`, `OutboxWebhookNotifierIntegrationTest` (más la prueba de caída manual) |
+| CP-29, CP-31 | `WebhookOutboxStoreTest`, `AdminWebhookApiTest` (el orden y el reenvío extremo a extremo, a mano) |
+| CP-30 | Manual (caída de la pasarela, ADR-007) |
 | CP-17, CP-24 … CP-27 | `PaymentApiTest`, `AdminApiKeyInterceptorTest` |
 | CP-18 … CP-21 | Manual (checkout en navegador y móvil) |
-| CP-22, CP-23 | Manual contra PostgreSQL (L-14) |
+| CP-22, CP-23 | Manual contra PostgreSQL; la unicidad de `eventId` y de `(payment_id, sequence)` también la cubre `WebhookOutboxStoreTest` |

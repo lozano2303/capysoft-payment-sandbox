@@ -2,7 +2,7 @@
 
 Pasarela de pagos *sandbox* desarrollada por **CapySoft**. Reproduce el ciclo de vida completo de una transacción (creación, checkout hospedado, aprobación, rechazo, falla, cancelación y reembolso) con persistencia propia y webhooks firmados con HMAC-SHA256, para que los sistemas cliente se integren y prueben sus cobros sin depender de un proveedor externo ni mover dinero real.
 
-> Artefacto: `com.capysoft:fake-payment-gateway:1.0.0` — "fake" se refiere al dinero, no al software.
+> Artefacto: `com.capysoft:fake-payment-gateway:1.1.0` — "fake" se refiere al dinero, no al software.
 
 Nació dentro de la plataforma [TuEvento](https://github.com/lozano2303/TuEvento) y desde la versión 1.0.0 vive en este repositorio propio, con su historial completo. Cualquier sistema que hable HTTP la puede usar; TuEvento sigue siendo su integración de referencia.
 
@@ -45,10 +45,10 @@ export POSTGRES_PORT=5435 ADMIN_API_KEY=dev-admin-key-change-in-production
 - API REST para crear, consultar, cancelar y reembolsar pagos.
 - Checkout hospedado para web (popup) y móvil (WebView), con actualización automática del estado.
 - Máquina de estados con reglas de dominio: las transiciones inválidas se rechazan.
-- Webhooks firmados (`X-Signature`), con `eventId` para idempotencia, 3 intentos asíncronos con *timeouts* y bitácora de auditoría.
+- Webhooks firmados (`X-Signature`), con `eventId` para idempotencia, reintentos persistentes durante 24 h, en orden por pago, con *timeouts* y bitácora de auditoría.
 - Superficie administrativa protegida con API key (`X-Api-Key`); checkout con endpoints públicos propios.
 - Errores de cliente con códigos 4xx y detalle por campo.
-- 53 pruebas automatizadas: `./mvnw test` (no requieren base de datos).
+- 80 pruebas automatizadas: `./mvnw test` (las de integración usan Testcontainers y necesitan Docker en marcha).
 - Base PostgreSQL dedicada; configuración 100 % por variables de entorno; imagen Docker multi-etapa.
 
 ## Stack

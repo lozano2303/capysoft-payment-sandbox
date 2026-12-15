@@ -1,6 +1,6 @@
 # 00 — Visión y alcance
 
-**Producto:** CapySoft Payment Sandbox (CPS) · **Versión del producto:** 1.0.0 · **Versión del documento:** 1.0 · **Fecha:** 2026-10-24
+**Producto:** CapySoft Payment Sandbox (CPS) · **Versión del producto:** 1.1.0 · **Versión del documento:** 1.1 · **Fecha:** 2026-12-15
 
 ---
 
@@ -45,14 +45,14 @@ Este punto es central para entender qué es CPS.
 | Base de datos propia | No | **Sí** | PostgreSQL dedicado (`fake_gateway_db`), tablas `payments` y `webhook_delivery_logs` |
 | Contrato de red (HTTP) | No | **Sí** | API `/public/payments`, `/public/checkout`, `/admin/payments`, ver [03](03-referencia-api.md) |
 | Reglas de dominio | No | **Sí** | Máquina de estados en `PaymentStatus` + `Payment` (agregado DDD), `InvalidStatusTransitionException` |
-| Comunicación asíncrona saliente | No | **Sí** | Webhooks HTTP POST firmados, 3 intentos con *backoff* en un pool asíncrono, ver [04](04-webhooks.md) |
+| Comunicación asíncrona saliente | No | **Sí** | Webhooks HTTP POST firmados desde un *outbox* persistente, con reintentos durante 24 h y orden por pago, ver [04](04-webhooks.md) |
 | Seguridad de mensajes | No | **Sí** | Firma HMAC-SHA256 en cabecera `X-Signature` con secreto compartido |
 | Control de acceso | No | **Sí** | `/admin/**` protegido con API key (`X-Api-Key`), comparación en tiempo constante |
-| Pruebas automatizadas propias | No aplica | **Sí** | 53 pruebas (dominio, casos de uso, firma, reintentos, seguridad, contrato HTTP) con `./mvnw test` |
+| Pruebas automatizadas propias | No aplica | **Sí** | 80 pruebas (dominio, casos de uso, firma, *outbox*, despachador, seguridad, contrato HTTP) con `./mvnw test` |
 | Auditoría | No | **Sí** | Cada intento de entrega queda en `webhook_delivery_logs` (intento, HTTP status, error, fecha) |
 | Interfaz de usuario | No | **Sí** | Checkout hospedado `pay.html` con *polling*, integración con popup web y WebView móvil |
 | Despliegue independiente | No | **Sí** | `Dockerfile` multi-etapa, servicio propio en `docker-compose.yml` |
-| Ciclo de vida propio | No | **Sí** | Versionado semántico (1.0.0), `CHANGELOG.md`, esta documentación |
+| Ciclo de vida propio | No | **Sí** | Versionado semántico (1.1.0), `CHANGELOG.md`, esta documentación |
 | Consumible por cualquier cliente | No | **Sí** | El contrato no tiene nada específico de TuEvento: cualquier sistema que hable HTTP puede integrarse |
 
 ### 3.3 Cómo se integra la plataforma TuEvento
@@ -79,7 +79,7 @@ El artefacto Maven conserva el identificador histórico `fake-payment-gateway`. 
 
 ## 6. Alcance
 
-### 6.1 Dentro del alcance (v1.0.0)
+### 6.1 Dentro del alcance (v1.1.0)
 
 - Creación y consulta de pagos con referencia externa, monto, moneda y método (`QR`, `CARD`, `PSE`).
 - Checkout hospedado con actualización automática del estado.
