@@ -4,6 +4,14 @@ All notable changes to the fake-payment-gateway are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- Checkout page branded as CapySoft Payment Sandbox (drawn logo, favicon, page title) with a visible test-mode banner.
+
+### Security
+
+- Checkout page escapes payment data (`externalReference`, `paymentMethod`, status) before rendering, so a client system can no longer inject HTML or scripts into it.
+
 ## [1.1.0] - 2026-12-15
 
 ### Added — webhook outbox (ADR-007)

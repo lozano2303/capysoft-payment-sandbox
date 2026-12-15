@@ -393,8 +393,8 @@
       <div class="info-grid">
         <div class="info-row">
           <span class="info-label">Estado</span>
-          <span class="status-badge status-${data.status}">
-            <span class="status-dot"></span>${data.status}
+          <span class="status-badge status-${esc(data.status)}">
+            <span class="status-dot"></span>${esc(data.status)}
           </span>
         </div>
         <div class="divider"></div>
@@ -404,11 +404,11 @@
         </div>
         <div class="info-row">
           <span class="info-label">Método</span>
-          <span class="info-value">${data.paymentMethod ?? '—'}</span>
+          <span class="info-value">${esc(data.paymentMethod ?? '—')}</span>
         </div>
         <div class="info-row">
           <span class="info-label">Referencia externa</span>
-          <span class="info-value" title="${data.externalReference}">${data.externalReference}</span>
+          <span class="info-value" title="${esc(data.externalReference)}">${esc(data.externalReference)}</span>
         </div>
         <div class="info-row">
           <span class="info-label">Creado</span>
@@ -460,12 +460,19 @@
   function renderError(msg) {
     document.getElementById('content').innerHTML = `
       <div class="error-state">
-        <p>⚠️ ${msg}</p>
+        <p>⚠️ ${esc(msg)}</p>
       </div>
     `;
   }
 
   // ─── Helpers ──────────────────────────────────────────────────────────────
+  // Los datos del pago los envía el sistema cliente: se escapan antes de pasar por innerHTML.
+  function esc(value) {
+    return String(value ?? '').replace(/[&<>"']/g, c => (
+      { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+    ));
+  }
+
   function isTerminal(status) {
     return ['APPROVED', 'DECLINED', 'FAILED', 'CANCELLED', 'REFUNDED'].includes(status);
   }
