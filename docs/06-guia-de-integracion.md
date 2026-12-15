@@ -14,8 +14,10 @@ Esta guía lleva a un equipo desde cero hasta un flujo de cobro funcional con CP
 
 ## 2. Paso 1 — Levantar CPS
 
+Desde la raíz de este repositorio:
+
 ```bash
-docker compose up -d postgres-fake-gateway fake-payment-gateway
+docker compose up -d
 curl -s -o /dev/null -w "%{http_code}\n" http://localhost:4001/pay.html   # 200
 ```
 

@@ -1,6 +1,6 @@
 # 07 — Despliegue y operación
 
-**Producto:** CapySoft Payment Sandbox (CPS) 1.0.0 · **Versión del documento:** 1.1 · **Fecha:** 2026-10-24
+**Producto:** CapySoft Payment Sandbox (CPS) 1.0.0 · **Versión del documento:** 1.2 · **Fecha:** 2026-12-15
 
 ---
 
@@ -36,8 +36,9 @@ Plantilla: [`.env.example`](../.env.example). El archivo `.env` está en `.gitig
 
 ## 3. Ejecución local sin Docker
 
+Desde la raíz de este repositorio, con un PostgreSQL disponible (por ejemplo `docker compose up -d postgres-fake-gateway`, que queda en `localhost:5435`):
+
 ```bash
-cd fake-payment-gateway
 cp .env.example .env            # ajuste valores
 # exporte las variables (o use su IDE); ADMIN_API_KEY es obligatoria, p. ej.:
 # export ADMIN_API_KEY=dev-admin-key-change-in-production
@@ -55,7 +56,7 @@ cp .env.example .env            # ajuste valores
 2. **runtime** — `eclipse-temurin:21-jre-alpine` con solo `app.jar`; expone 4001.
 
 ```bash
-docker build -t capysoft/payment-sandbox:1.0.0 fake-payment-gateway
+docker build -t capysoft/payment-sandbox:1.0.0 .
 docker run -d --name cps -p 4001:4001 \
   -e POSTGRES_HOST=host.docker.internal -e POSTGRES_PORT=5435 \
   -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=*** \
@@ -65,23 +66,25 @@ docker run -d --name cps -p 4001:4001 \
   capysoft/payment-sandbox:1.0.0
 ```
 
-## 5. Docker Compose (monorepo TuEvento)
+## 5. Docker Compose
 
-Servicios en `docker-compose.yml` de la raíz:
+Servicios en el `docker-compose.yml` de este repositorio (proyecto `capysoft-payment-sandbox`):
 
 | Servicio | Imagen | Puerto host | Notas |
 |---|---|---|---|
-| `postgres-fake-gateway` | `postgres:17-alpine` | 5435 | Volumen `postgres_fake_gateway_data` |
-| `fake-payment-gateway` | build de `./fake-payment-gateway` | 4001 | `PAYMENT_CALLBACK_URL=http://host.docker.internal:8080/api/v1/webhooks/payment`; `ADMIN_API_KEY` toma `FAKE_GATEWAY_API_KEY` del `.env` raíz (el mismo valor que usa el backend) |
+| `postgres-fake-gateway` | `postgres:17-alpine` | 5435 | Volumen `postgres_fake_gateway_data`; *healthcheck* con `pg_isready` |
+| `fake-payment-gateway` | build de `.` | 4001 | Espera a que la base esté sana. Toma `PAYMENT_CALLBACK_URL`, `WEBHOOK_SECRET`, `ADMIN_API_KEY` y las credenciales de la base del `.env`; sin `.env` usa valores de desarrollo (webhook a `http://host.docker.internal:8080/api/v1/webhooks/payment`) |
 
 ```bash
-docker compose up -d postgres-fake-gateway fake-payment-gateway
+docker compose up -d
 docker compose logs -f fake-payment-gateway
 ```
 
+Un sistema cliente que tenga su propio Compose (como TuEvento) puede seguir declarando estos servicios en el suyo, construyendo desde una copia de este repositorio o usando una imagen publicada. Lo importante es que `ADMIN_API_KEY` y `WEBHOOK_SECRET` coincidan con los valores que usa el cliente.
+
 ## 6. Nube
 
-- **Render / PaaS:** desplegar como *Web Service* Docker apuntando a `fake-payment-gateway/Dockerfile`, con una base PostgreSQL administrada y las variables de la sección 2. El backend cliente apunta su `FAKE_GATEWAY_URL` a la URL pública asignada (en el plan de TuEvento: `https://tuevento-fake-gateway.onrender.com`) y configura `FAKE_GATEWAY_API_KEY` con el mismo valor que `ADMIN_API_KEY`.
+- **Render / PaaS:** desplegar como *Web Service* Docker apuntando al `Dockerfile` de la raíz de este repositorio, con una base PostgreSQL administrada y las variables de la sección 2. El backend cliente apunta su `FAKE_GATEWAY_URL` a la URL pública asignada (en el plan de TuEvento: `https://tuevento-fake-gateway.onrender.com`) y configura `FAKE_GATEWAY_API_KEY` con el mismo valor que `ADMIN_API_KEY`.
 - **Kubernetes:** un `Deployment` con 1 réplica, un `Service` ClusterIP en 4001, `Secret` para `POSTGRES_PASSWORD`, `WEBHOOK_SECRET` y `ADMIN_API_KEY`, y `ConfigMap` para el resto. `/admin/**` queda protegido por API key; como defensa en profundidad se puede exponer por `Ingress` solo `/pay.html` y `/public/**` (ver [09](09-seguridad.md)).
 
 > Mantenga **una sola réplica** en 1.0.0: no hay control de concurrencia optimista sobre los pagos (L-08).

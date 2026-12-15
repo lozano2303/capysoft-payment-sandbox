@@ -50,7 +50,7 @@ flowchart TB
     api -- "Webhook" --> client
 ```
 
-La base de datos es **exclusiva** de CPS: en `docker-compose.yml` corre como el servicio `postgres-fake-gateway` (puerto host 5435), separado del Postgres de TuEvento. Ver [ADR-001](adr/ADR-001-servicio-y-base-de-datos-independientes.md).
+La base de datos es **exclusiva** de CPS: en el `docker-compose.yml` de este repositorio corre como el servicio `postgres-fake-gateway` (puerto host 5435), separada de la base del sistema cliente. Ver [ADR-001](adr/ADR-001-servicio-y-base-de-datos-independientes.md).
 
 ## 4. Vista de componentes (C4 nivel 3) — arquitectura hexagonal
 
@@ -212,7 +212,7 @@ Detalles y limitaciones actuales en [04 — Webhooks](04-webhooks.md#6-respuesta
 ```mermaid
 flowchart LR
     subgraph host [Host Docker / nodo]
-        subgraph net [red tuevento-network]
+        subgraph net [red de Docker Compose]
             gw["contenedor fake-payment-gateway<br/>eclipse-temurin:21-jre-alpine<br/>:4001"]
             pg[("contenedor fake-gateway-postgres<br/>postgres:17-alpine<br/>:5432 (host 5435)")]
         end

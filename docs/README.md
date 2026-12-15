@@ -3,7 +3,8 @@
 > **Artefacto técnico:** `com.capysoft:fake-payment-gateway:1.0.0`
 > **Fabricante:** CapySoft
 > **Tipo de producto:** pasarela de pagos *sandbox* (entorno de pruebas transaccional)
-> **Estado:** 1.0.0 — en uso como pasarela por defecto de la plataforma TuEvento
+> **Estado:** 1.0.0 — repositorio propio; en uso como pasarela por defecto de la plataforma TuEvento
+> **Licencia:** [MIT](../LICENSE)
 
 CapySoft Payment Sandbox (en adelante **CPS** o "el Sandbox") es un microservicio desarrollado por CapySoft que reproduce el ciclo de vida completo de una pasarela de pagos real: creación de transacciones, checkout hospedado, máquina de estados con reglas de negocio, persistencia propia, notificaciones *webhook* firmadas con HMAC-SHA256, reintentos con *backoff* y bitácora de auditoría de entregas.
 

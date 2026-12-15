@@ -45,7 +45,7 @@ Tests run: 53, Failures: 0, Errors: 0, Skipped: 0 — BUILD SUCCESS
 
 ## 4. Entorno de pruebas
 
-- `docker compose up -d postgres-fake-gateway fake-payment-gateway`.
+- `docker compose up -d` desde la raíz de este repositorio.
 - Receptor de webhooks: backend TuEvento o el receptor mínimo de [04 §9](04-webhooks.md#9-probar-webhooks-sin-un-sistema-cliente).
 - `WEBHOOK_SECRET` conocido por ambos lados.
 

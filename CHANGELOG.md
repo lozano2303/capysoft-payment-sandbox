@@ -4,6 +4,15 @@ All notable changes to the fake-payment-gateway are documented here.
 
 ## [Unreleased]
 
+### Changed — standalone repository
+
+- Moved out of the TuEvento monorepo (`fake-payment-gateway/`) into its own repository, keeping its git history.
+- Own `docker-compose.yml` (sandbox + dedicated PostgreSQL, same service names and ports as in TuEvento) so it starts with `docker compose up -d`.
+- `.env.example` now targets the compose database (`localhost:5435`) and a generic webhook URL.
+- GitHub Actions workflow: tests, package and Docker image build.
+- MIT license.
+- README and docs (02, 06, 07, 08) describe how to run it from this repository instead of the monorepo.
+
 ### Fixed — L-01 webhook retries blocked the request thread
 
 - `retryAsync` was a `private` method called from the same class, so `@Async` never applied and retries (2 s + 10 s backoff) ran inside the HTTP request and its transaction.
