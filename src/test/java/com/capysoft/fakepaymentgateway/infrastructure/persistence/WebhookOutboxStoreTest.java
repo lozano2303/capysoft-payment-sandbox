@@ -20,13 +20,16 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 @Import(WebhookOutboxStore.class)
 class WebhookOutboxStoreTest extends PostgresIntegrationTest {
 
-    private static final Instant AHORA = Instant.parse("2026-12-15T10:00:00Z");
+    private static final Instant AHORA = Instant.parse("2026-12-15T10:00:00.123456Z");
 
     @Autowired
     private WebhookOutboxStore store;
 
     @Autowired
     private WebhookOutboxJpaRepository repository;
+
+    @Autowired
+    private jakarta.persistence.EntityManager entityManager;
 
     @Test
     void secuenciaEmpiezaEnUnoYCrecePorPago() {
@@ -61,7 +64,8 @@ class WebhookOutboxStoreTest extends PostgresIntegrationTest {
         String payload = "{\"eventId\":\"evt-1\", \"monto\": 1500.50,\n \"nota\":\"ñandú\"}";
 
         store.insert("evt-1", "p1", 1, "payment.approved", payload, AHORA);
-        repository.flush();
+        entityManager.flush();
+        entityManager.clear();
 
         List<WebhookOutboxEntity> filas = repository.findAll();
         assertThat(filas).hasSize(1);

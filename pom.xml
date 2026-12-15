@@ -23,6 +23,7 @@
         <maven.compiler.source>21</maven.compiler.source>
         <maven.compiler.target>21</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <!-- Docker Engine 29 rejects the Boot-managed Testcontainers 1.21.0 (min API 1.44) -->
         <testcontainers.version>1.21.4</testcontainers.version>
     </properties>
     
