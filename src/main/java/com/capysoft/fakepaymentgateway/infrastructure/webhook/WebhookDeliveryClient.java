@@ -116,6 +116,7 @@ public class WebhookDeliveryClient {
             event.eventId(),
             "payment." + event.status().name().toLowerCase(),
             event.paymentId(),
+            0,
             event.status().name(),
             event.money().getAmount(),
             event.money().getCurrency(),

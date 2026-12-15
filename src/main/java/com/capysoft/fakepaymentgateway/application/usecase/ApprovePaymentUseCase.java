@@ -22,7 +22,7 @@ public class ApprovePaymentUseCase {
     
     @Transactional
     public void execute(String paymentId) {
-        Payment payment = paymentRepository.findByPaymentId(paymentId)
+        Payment payment = paymentRepository.findByPaymentIdForUpdate(paymentId)
             .orElseThrow(() -> new GetPaymentUseCase.PaymentNotFoundException(paymentId));
         
         // Marcar como procesando primero

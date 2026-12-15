@@ -47,7 +47,7 @@ class PaymentUseCasesTest {
     }
 
     private void givenStoredPayment() {
-        when(repository.findByPaymentId(payment.getPaymentId())).thenReturn(Optional.of(payment));
+        when(repository.findByPaymentIdForUpdate(payment.getPaymentId())).thenReturn(Optional.of(payment));
     }
 
     private List<PaymentStatus> notifiedStatuses(int expectedCalls) {
@@ -141,7 +141,7 @@ class PaymentUseCasesTest {
 
     @Test
     void accionSobrePagoInexistenteLanzaNotFound() {
-        when(repository.findByPaymentId("fake_x")).thenReturn(Optional.empty());
+        when(repository.findByPaymentIdForUpdate("fake_x")).thenReturn(Optional.empty());
         ApprovePaymentUseCase useCase = new ApprovePaymentUseCase(repository, notifier);
 
         assertThatThrownBy(() -> useCase.execute("fake_x"))

@@ -12,6 +12,12 @@ import java.util.Optional;
 public interface PaymentRepository {
     Payment save(Payment payment);
     Optional<Payment> findByPaymentId(String paymentId);
+
+    /**
+     * Carga el pago bloqueando su fila hasta el fin de la transacción.
+     * Lo usan las transiciones de estado para que dos no corran a la vez sobre el mismo pago.
+     */
+    Optional<Payment> findByPaymentIdForUpdate(String paymentId);
     boolean existsByPaymentId(String paymentId);
     List<Payment> findAll();
 }

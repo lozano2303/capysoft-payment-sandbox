@@ -10,6 +10,7 @@ public record WebhookPayload(
     String eventId,
     String event,
     String paymentId,
+    int sequence,
     String status,
     BigDecimal amount,
     String currency,

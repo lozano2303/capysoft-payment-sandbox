@@ -46,6 +46,12 @@ public class PaymentRepositoryAdapter implements PaymentRepository {
     }
     
     @Override
+    public Optional<Payment> findByPaymentIdForUpdate(String paymentId) {
+        return jpaRepository.findLockedByPaymentId(paymentId)
+            .map(this::toDomain);
+    }
+
+    @Override
     public boolean existsByPaymentId(String paymentId) {
         return jpaRepository.existsByPaymentId(paymentId);
     }

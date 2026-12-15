@@ -28,7 +28,7 @@ public class RefundPaymentUseCase {
 
     @Transactional
     public void execute(String paymentId) {
-        Payment payment = paymentRepository.findByPaymentId(paymentId)
+        Payment payment = paymentRepository.findByPaymentIdForUpdate(paymentId)
             .orElseThrow(() -> new GetPaymentUseCase.PaymentNotFoundException(paymentId));
 
         // Dominio valida la transición: solo APPROVED → REFUNDED es válido.
@@ -40,9 +40,7 @@ public class RefundPaymentUseCase {
         // y el webhook nunca se envía, manteniendo consistencia entre ambos sistemas
         paymentRepository.save(payment);
         
-        // Solo si el save fue exitoso, enviar webhook
-        // Nota: El webhook se envía dentro de la transacción. Si falla el envío HTTP,
-        // la transacción completa hace rollback y se devuelve error al caller.
+        // El aviso queda en el outbox dentro de esta misma transacción (ADR-007)
         webhookNotifier.notify(refundedEvent);
     }
 }

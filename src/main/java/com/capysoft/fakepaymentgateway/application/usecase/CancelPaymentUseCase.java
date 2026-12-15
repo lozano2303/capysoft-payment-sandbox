@@ -22,7 +22,7 @@ public class CancelPaymentUseCase {
     
     @Transactional
     public void execute(String paymentId) {
-        Payment payment = paymentRepository.findByPaymentId(paymentId)
+        Payment payment = paymentRepository.findByPaymentIdForUpdate(paymentId)
             .orElseThrow(() -> new GetPaymentUseCase.PaymentNotFoundException(paymentId));
         
         PaymentStatusChanged cancelledEvent = payment.cancel();
