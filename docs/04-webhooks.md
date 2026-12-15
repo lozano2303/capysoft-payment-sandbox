@@ -64,6 +64,8 @@ El cuerpo se envía compacto (sin espacios ni saltos de línea) y en el orden de
 
 `sequence` es el único campo que agrega la 1.1.0; los demás no cambian, así que un cliente de la 1.0.0 sigue funcionando sin tocarlo.
 
+Los avisos emitidos antes de la 1.1.0 no tenían `sequence`. Un pago que cruza la actualización (tiene avisos de la 1.0.0 y le llega otro después) empieza en `sequence` 1 con su siguiente aviso.
+
 ## 5. Firma
 
 ```
@@ -154,6 +156,7 @@ CPS no envía el aviso dentro de la petición que cambia el estado: lo guarda en
 - **Al menos una vez:** un mismo `eventId` puede llegar más de una vez (p. ej. el cliente procesó pero respondió después del *timeout*, o CPS murió después de enviar y antes de marcar el aviso como entregado). El cliente **DEBE** registrar los `eventId` procesados e ignorar duplicados.
 - **Orden por pago:** los avisos de un mismo pago se entregan en orden de `sequence`. Si uno falla, los siguientes de ese pago esperan a que se entregue (o a que pase a `DEAD`). Entre pagos distintos no hay orden.
 - **Excepción, el reenvío:** un reenvío manual conserva su `eventId` y su `sequence`, pero no respeta el orden con respecto a avisos posteriores que ya se entregaron. El cliente puede comparar `sequence` con la del último aviso que aplicó para descartar uno viejo.
+- **Mientras un reenvío está `PENDING`**, los avisos posteriores pendientes del mismo pago esperan detrás de él (hasta unas 24 h si el receptor sigue rechazándolo).
 - **Consistencia:** ningún aviso describe un estado que CPS no guardó. El aviso y el cambio de estado se confirman juntos o ninguno; si CPS muere antes del *commit*, no queda ni uno ni otro. A cambio, el aviso puede llegar un instante después de que la API ya muestre el nuevo estado.
 
 ## 8. Auditoría

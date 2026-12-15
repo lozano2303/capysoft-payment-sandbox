@@ -2,6 +2,7 @@ package com.capysoft.fakepaymentgateway.infrastructure.webhook;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Locale;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -38,7 +39,7 @@ public class OutboxWebhookNotifier implements WebhookNotifierPort {
     @Transactional(propagation = Propagation.MANDATORY)
     public void notify(PaymentStatusChanged event) {
         int sequence = outboxStore.nextSequence(event.paymentId());
-        String eventType = "payment." + event.status().name().toLowerCase();
+        String eventType = "payment." + event.status().name().toLowerCase(Locale.ROOT);
         WebhookPayload payload = new WebhookPayload(
             event.eventId(),
             eventType,

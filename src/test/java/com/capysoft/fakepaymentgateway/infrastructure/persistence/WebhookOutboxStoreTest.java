@@ -17,6 +17,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -186,6 +187,9 @@ class WebhookOutboxStoreTest extends PostgresIntegrationTest {
         assertEquals(WebhookOutboxEntity.Status.PENDING, fila.getStatus());
         assertEquals(0, fila.getAttempts());
         assertEquals(despues, fila.getNextAttemptAt());
+        assertNull(fila.getDeliveredAt());
+        assertNull(fila.getLastHttpStatus());
+        assertNull(fila.getLastError());
         assertEquals(payload, fila.getPayload());
         assertEquals(3, fila.getSequence());
         assertEquals("evt-1", fila.getEventId());

@@ -11,11 +11,11 @@ Verificar que CPS cumple los requisitos del [SRS](01-SRS.md) y que un sistema cl
 
 ## 2. Estado actual
 
-CPS tiene **80 pruebas automatizadas** en 11 clases, que se ejecutan con `./mvnw test`. Las de dominio, casos de uso, firma, despachador y API no necesitan base de datos ni red; las de integración (19 pruebas, en `WebhookOutboxStoreTest` y `OutboxWebhookNotifierIntegrationTest`) usan PostgreSQL 17 con **Testcontainers** y **necesitan Docker en marcha**. Se complementan con pruebas manuales extremo a extremo a través de la plataforma TuEvento (sección 6) y con las pruebas de caída del ADR-007, que se hacen a mano contra un receptor de webhooks que se apaga a voluntad.
+CPS tiene **81 pruebas automatizadas** en 11 clases, que se ejecutan con `./mvnw test`. Las de dominio, casos de uso, firma, despachador y API no necesitan base de datos ni red; las de integración (19 pruebas, en `WebhookOutboxStoreTest` y `OutboxWebhookNotifierIntegrationTest`) usan PostgreSQL 17 con **Testcontainers** y **necesitan Docker en marcha**. Se complementan con pruebas manuales extremo a extremo a través de la plataforma TuEvento (sección 6) y con las pruebas de caída del ADR-007, que se hacen a mano contra un receptor de webhooks que se apaga a voluntad.
 
 ```text
 ./mvnw test
-Tests run: 80, Failures: 0, Errors: 0, Skipped: 0 — BUILD SUCCESS
+Tests run: 81, Failures: 0, Errors: 0, Skipped: 0 — BUILD SUCCESS
 ```
 
 | Clase de prueba | Pruebas | Qué verifica |
@@ -29,7 +29,7 @@ Tests run: 80, Failures: 0, Errors: 0, Skipped: 0 — BUILD SUCCESS
 | `infrastructure.persistence.WebhookOutboxStoreTest` | 15 | *(Testcontainers)* `sequence` por pago y su restricción única; reserva del lote (un solo pendiente por pago, reserva vencida, `DEAD` que no bloquea, lote máximo); resultado de cada intento; reenvío; consulta con filtros |
 | `infrastructure.webhook.OutboxWebhookNotifierIntegrationTest` | 4 | *(Testcontainers)* Aprobar deja dos avisos en orden con `sequence`; si la transacción revierte no queda aviso; notificar fuera de transacción falla; transiciones concurrentes dejan una sola secuencia |
 | `infrastructure.security.AdminApiKeyInterceptorTest` | 2 | La aplicación no arranca con la API key vacía o con menos de 16 caracteres |
-| `interfaces.rest.AdminWebhookApiTest` | 8 | `GET` y `POST` de `/admin/webhooks`: 401 sin clave, filtros y límite, 400 por `status` o `limit` inválidos, reenvío 202, 404 y 409 |
+| `interfaces.rest.AdminWebhookApiTest` | 9 | `GET` y `POST` de `/admin/webhooks`: 401 sin clave, filtros y límite, 400 por `status` o `limit` inválidos, reenvío 202, 404 y 409 |
 | `interfaces.rest.PaymentApiTest` | 18 | Contrato HTTP de las tres superficies, códigos 400/401/404/415/500, detalle de validación, checkout sin clave y sin reembolso, preflight CORS, intentos de evadir la API key con rutas codificadas o *matrix params* |
 
 ## 3. Estrategia por niveles

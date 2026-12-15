@@ -14,7 +14,10 @@ import org.springframework.data.repository.query.Param;
  */
 public interface WebhookOutboxJpaRepository extends JpaRepository<WebhookOutboxEntity, Long> {
 
-    /** JPQL a propósito: el auto-flush de Hibernate hace visible una inserción no confirmada de la misma transacción. */
+    /**
+     * JPQL a propósito: con ids IDENTITY el INSERT se ejecuta en {@code save}, así que esta consulta ve los avisos
+     * ya insertados en la misma transacción aunque no estén confirmados.
+     */
     @Query("select coalesce(max(o.sequence), 0) from WebhookOutboxEntity o where o.paymentId = :paymentId")
     int maxSequence(@Param("paymentId") String paymentId);
 
@@ -49,7 +52,8 @@ public interface WebhookOutboxJpaRepository extends JpaRepository<WebhookOutboxE
     @Query("""
             update WebhookOutboxEntity o
             set o.status = com.capysoft.fakepaymentgateway.infrastructure.persistence.WebhookOutboxEntity.Status.PENDING,
-                o.attempts = 0, o.nextAttemptAt = :now
+                o.attempts = 0, o.nextAttemptAt = :now,
+                o.deliveredAt = null, o.lastHttpStatus = null, o.lastError = null
             where o.eventId = :eventId and o.status <> com.capysoft.fakepaymentgateway.infrastructure.persistence.WebhookOutboxEntity.Status.PENDING
             """)
     int reschedule(@Param("eventId") String eventId, @Param("now") Instant now);

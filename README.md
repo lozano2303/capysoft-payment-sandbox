@@ -48,7 +48,7 @@ export POSTGRES_PORT=5435 ADMIN_API_KEY=dev-admin-key-change-in-production
 - Webhooks firmados (`X-Signature`), con `eventId` para idempotencia, reintentos persistentes durante 24 h, en orden por pago, con *timeouts* y bitácora de auditoría.
 - Superficie administrativa protegida con API key (`X-Api-Key`); checkout con endpoints públicos propios.
 - Errores de cliente con códigos 4xx y detalle por campo.
-- 80 pruebas automatizadas: `./mvnw test` (las de integración usan Testcontainers y necesitan Docker en marcha).
+- 81 pruebas automatizadas: `./mvnw test` (las de integración usan Testcontainers y necesitan Docker en marcha).
 - Base PostgreSQL dedicada; configuración 100 % por variables de entorno; imagen Docker multi-etapa.
 
 ## Stack

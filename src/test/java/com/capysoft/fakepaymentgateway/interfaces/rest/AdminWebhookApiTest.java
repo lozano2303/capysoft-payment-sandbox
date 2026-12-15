@@ -69,6 +69,14 @@ class AdminWebhookApiTest {
     }
 
     @Test
+    void listarConLimiteNoNumericoDevuelve400() throws Exception {
+        mvc.perform(get("/admin/webhooks?limit=abc").header(KEY_HEADER, KEY))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("Invalid value for parameter 'limit'"));
+        verifyNoInteractions(webhookOutboxPort);
+    }
+
+    @Test
     void listarPasaLosFiltrosYElLimite() throws Exception {
         when(webhookOutboxPort.find(any(), any(), anyInt())).thenReturn(List.of());
 

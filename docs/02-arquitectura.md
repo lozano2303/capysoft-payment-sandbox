@@ -250,7 +250,7 @@ Procedimiento completo en [07 — Despliegue y operación](07-despliegue-y-opera
 | Seguridad de mensajes | HMAC-SHA256 sobre el cuerpo exacto |
 | Control de acceso | API key en `/admin/**`; checkout autorizado por posesión del `paymentId` |
 | Disponibilidad | *Outbox* persistente: los avisos sobreviven a caídas del cliente (24 h) y de CPS; *timeouts* en el HTTP saliente |
-| Verificabilidad | 80 pruebas automatizadas; las de integración usan PostgreSQL con Testcontainers |
+| Verificabilidad | 81 pruebas automatizadas; las de integración usan PostgreSQL con Testcontainers |
 | Idempotencia | `eventId` nuevo y único por transición; `sequence` consecutivo por pago |
 | Trazabilidad | Bitácora de entregas + logs estructurados con `eventId` y número de intento |
 | Modificabilidad | Puertos y adaptadores; un caso de uso por clase |

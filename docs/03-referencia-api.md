@@ -203,7 +203,7 @@ Cada elemento de la respuesta no incluye el cuerpo del aviso:
 ]
 ```
 
-El reenvío usa el mismo `eventId`, la misma `sequence` y los mismos bytes: es una nueva entrega del mismo aviso, no un aviso nuevo. Reintenta desde cero (`attempts = 0`). No respeta el orden con respecto a avisos posteriores que ya se entregaron (ver [04 §7](04-webhooks.md#7-garantías-de-entrega-e-idempotencia)).
+El reenvío usa el mismo `eventId`, la misma `sequence` y los mismos bytes: es una nueva entrega del mismo aviso, no un aviso nuevo. Reintenta desde cero (`attempts = 0`). No respeta el orden con respecto a avisos posteriores que ya se entregaron (ver [04 §7](04-webhooks.md#7-garantías-de-entrega-e-idempotencia)). Mientras el aviso reenviado está `PENDING`, los avisos posteriores pendientes del mismo pago esperan detrás de él (hasta unas 24 h si el receptor sigue rechazándolo).
 
 ```bash
 KEY=dev-admin-key-change-in-production

@@ -298,7 +298,7 @@ flowchart LR
 | RNF-12 | Usabilidad | El checkout DEBE ser usable en pantallas móviles desde 360 px de ancho. | Implementado |
 | RNF-13 | Interoperabilidad | El contrato NO DEBE contener conceptos propios de un sistema cliente particular. | Implementado |
 | RNF-14 | Configurabilidad | Puerto, base de datos, URL de webhook, secreto, API key, *timeouts*, *backoff* y nivel de log DEBEN ser configurables por variables de entorno. | Implementado |
-| RNF-15 | Verificabilidad | Las reglas de dominio, los casos de uso, la firma, el *outbox*, el despachador, el control de acceso y el contrato HTTP DEBEN tener pruebas automatizadas. | Implementado (80 pruebas; las de integración usan Testcontainers y requieren Docker) |
+| RNF-15 | Verificabilidad | Las reglas de dominio, los casos de uso, la firma, el *outbox*, el despachador, el control de acceso y el contrato HTTP DEBEN tener pruebas automatizadas. | Implementado (81 pruebas; las de integración usan Testcontainers y requieren Docker) |
 
 ### 3.5 Requisitos de base de datos lógica
 
