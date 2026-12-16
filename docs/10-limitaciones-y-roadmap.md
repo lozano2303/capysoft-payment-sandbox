@@ -38,7 +38,7 @@ Un producto se mide también por lo bien que conoce sus propios límites. Esta s
 
 - *Outbox* transaccional de webhooks con reintentos persistentes (ADR-007) y los endpoints `/admin/webhooks`.
 - Pruebas de integración con PostgreSQL real (Testcontainers).
-- Pipeline de CI en GitHub Actions: `./mvnw -B package` (compila, ejecuta las pruebas y empaqueta) y construye la imagen Docker. Existe desde que el sandbox es un repositorio independiente.
+- Pipeline de CI en GitHub Actions: `./mvnw -B package` (compila, ejecuta las pruebas y empaqueta) y construye la imagen Docker. Existe desde que el sandbox es un repositorio independiente. Desde la 1.2.0 publica la imagen en GitHub Container Registry.
 
 ### 1.2.0 — Checkout para integradores *(entregada el 2026-12-16: L-16 resuelta)*
 

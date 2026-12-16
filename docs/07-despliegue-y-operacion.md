@@ -70,6 +70,18 @@ docker run -d --name cps -p 4001:4001 \
   capysoft/payment-sandbox:1.2.0
 ```
 
+La imagen ya construida se publica en GitHub Container Registry como `ghcr.io/lozano2303/capysoft-payment-sandbox` desde el CI:
+
+| Evento | Etiquetas |
+|---|---|
+| Etiqueta `vX.Y.Z` | `X.Y.Z`, `X.Y` y `latest` |
+| Push a `main` | `edge` y `sha-<commit>` |
+| Ejecución manual del workflow con una etiqueta existente | Las mismas que la etiqueta |
+
+```bash
+docker pull ghcr.io/lozano2303/capysoft-payment-sandbox:1.2
+```
+
 ## 5. Docker Compose
 
 Servicios en el `docker-compose.yml` de este repositorio (proyecto `capysoft-payment-sandbox`):
