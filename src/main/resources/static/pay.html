@@ -3,243 +3,329 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Fake Payment Gateway</title>
+  <title>Checkout de prueba · CapySoft Payment Sandbox</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236d28d9'/%3E%3Crect x='6' y='9' width='20' height='14' rx='3' fill='none' stroke='%23fff' stroke-width='2'/%3E%3Cpath d='M6 14h20' stroke='%23fff' stroke-width='2' stroke-dasharray='2.5 2'/%3E%3C/svg%3E" />
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
+    :root {
+      --bg:        #0f0f1a;
+      --surface:   #1a1a2e;
+      --surface-2: #222238;
+      --line:      #2e2e48;
+      --text:      #eef0f6;
+      --text-2:    #a5a8c0;
+      --brand:     #6d28d9;
+      --brand-ink: #c4b5fd;
+      --ok:        #34d399;
+      --bad:       #f87171;
+      --warn:      #fbbf24;
+      --muted:     #a5a8c0;
+      --ease-out:  cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
     body {
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background: #0f0f1a;
-      color: #e2e8f0;
+      background: var(--bg);
+      color: var(--text);
       min-height: 100vh;
       display: flex;
       align-items: center;
       justify-content: center;
       padding: 24px;
+      line-height: 1.4;
     }
+    ::selection { background: rgba(196, 181, 253, 0.3); color: #fff; }
+    :focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; }
 
     .card {
-      background: #1a1a2e;
-      border: 1px solid rgba(139, 92, 246, 0.25);
+      background: var(--surface);
+      border: 1px solid var(--line);
       border-radius: 16px;
       width: 100%;
       max-width: 420px;
-      padding: 32px;
-      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+      padding: 28px;
+      box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.55);
     }
 
-    /* Header */
+    /* Franja de modo de prueba */
+    .test-banner {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: -28px -28px 22px;
+      padding: 10px 28px;
+      border-radius: 16px 16px 0 0;
+      background: rgba(251, 191, 36, 0.12);
+      border-bottom: 1px solid rgba(251, 191, 36, 0.3);
+      color: #fde68a;
+      font-size: 12px;
+    }
+    .test-banner svg { width: 16px; height: 16px; flex-shrink: 0; color: var(--warn); }
+    .test-banner strong { font-weight: 600; color: #fcd34d; }
+
+    /* Encabezado */
     .header {
       display: flex;
       align-items: center;
       gap: 12px;
-      margin-bottom: 28px;
-      padding-bottom: 20px;
-      border-bottom: 1px solid rgba(139, 92, 246, 0.15);
+      margin-bottom: 24px;
     }
     .logo {
       width: 40px; height: 40px;
-      background: linear-gradient(135deg, #6d28d9, #a78bfa);
+      flex-shrink: 0;
+      background: var(--brand);
       border-radius: 10px;
       display: flex; align-items: center; justify-content: center;
-      font-size: 20px;
+      color: #fff;
     }
-    .header-text h1 { font-size: 16px; font-weight: 700; color: #f1f5f9; }
-    .header-text p  { font-size: 12px; color: #94a3b8; margin-top: 2px; }
+    .logo svg { width: 24px; height: 24px; }
+    .header-text h1 { font-size: 16px; font-weight: 700; }
+    .header-text p  { font-size: 12px; color: var(--text-2); margin-top: 2px; }
 
-    /* Status badge */
+    /* Resumen del pago */
+    .summary {
+      padding: 20px;
+      background: var(--surface-2);
+      border-radius: 12px;
+      margin-bottom: 24px;
+    }
+    .summary-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .summary-label { font-size: 12px; color: var(--text-2); }
+    .amount {
+      font-size: 34px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      margin-top: 6px;
+    }
+    .method { font-size: 13px; color: var(--text-2); margin-top: 2px; }
+
     .status-badge {
       display: inline-flex;
       align-items: center;
       gap: 6px;
       padding: 4px 10px;
-      border-radius: 20px;
-      font-size: 11px;
-      font-weight: 600;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-    }
-    .status-dot {
-      width: 7px; height: 7px; border-radius: 50%;
-    }
-    .status-PENDING    { background: rgba(234,179,8,0.15);  color: #fbbf24; }
-    .status-PENDING .status-dot    { background: #fbbf24; animation: pulse 1.5s infinite; }
-    .status-PROCESSING { background: rgba(59,130,246,0.15); color: #60a5fa; }
-    .status-PROCESSING .status-dot { background: #60a5fa; animation: pulse 1.5s infinite; }
-    .status-APPROVED   { background: rgba(16,185,129,0.15); color: #34d399; }
-    .status-APPROVED .status-dot   { background: #34d399; }
-    .status-DECLINED   { background: rgba(239,68,68,0.15);  color: #f87171; }
-    .status-DECLINED .status-dot   { background: #f87171; }
-    .status-FAILED     { background: rgba(239,68,68,0.15);  color: #f87171; }
-    .status-FAILED .status-dot     { background: #f87171; }
-    .status-CANCELLED  { background: rgba(148,163,184,0.15); color: #94a3b8; }
-    .status-CANCELLED .status-dot  { background: #94a3b8; }
-    .status-REFUNDED   { background: rgba(124,58,237,0.15); color: #a78bfa; }
-    .status-REFUNDED .status-dot   { background: #a78bfa; }
-
-    @keyframes pulse {
-      0%, 100% { opacity: 1; }
-      50%       { opacity: 0.3; }
-    }
-
-    /* Payment info */
-    .info-grid {
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-      margin-bottom: 28px;
-    }
-    .info-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .info-label {
+      border-radius: 999px;
       font-size: 12px;
-      color: #64748b;
-      font-weight: 500;
-    }
-    .info-value {
-      font-size: 13px;
-      color: #e2e8f0;
       font-weight: 600;
-      text-align: right;
-      max-width: 220px;
-      overflow: hidden;
-      text-overflow: ellipsis;
       white-space: nowrap;
     }
-    .amount-value {
-      font-size: 26px;
-      font-weight: 800;
-      background: linear-gradient(135deg, #a78bfa, #60a5fa);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
-    }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    .status-PENDING    { background: rgba(251,191,36,0.14);  color: #fcd34d; }
+    .status-PROCESSING { background: rgba(96,165,250,0.14);  color: #93c5fd; }
+    .status-APPROVED   { background: rgba(52,211,153,0.14);  color: #6ee7b7; }
+    .status-DECLINED,
+    .status-FAILED     { background: rgba(248,113,113,0.14); color: #fca5a5; }
+    .status-CANCELLED  { background: rgba(165,168,192,0.14); color: var(--muted); }
+    .status-REFUNDED   { background: rgba(196,181,253,0.14); color: var(--brand-ink); }
+    .status-PENDING .status-dot,
+    .status-PROCESSING .status-dot { animation: pulse 1.5s ease-in-out infinite; }
+    @keyframes pulse { 50% { opacity: 0.3; } }
 
-    .divider {
-      height: 1px;
-      background: rgba(139, 92, 246, 0.12);
-      margin: 4px 0;
-    }
+    /* Acciones */
+    .section-title { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+    .section-hint  { font-size: 12px; color: var(--text-2); margin-bottom: 12px; }
 
-    /* Buttons */
     .actions {
-      display: flex;
-      flex-direction: column;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
       gap: 10px;
     }
     .btn {
-      width: 100%;
-      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+      padding: 12px 14px;
       border-radius: 10px;
-      border: none;
-      font-size: 14px;
-      font-weight: 600;
+      border: 1px solid var(--line);
+      background: var(--surface-2);
+      color: var(--text);
+      font: inherit;
+      text-align: left;
       cursor: pointer;
-      transition: opacity 0.15s, transform 0.1s;
+      transition: border-color 0.2s var(--ease-out), background-color 0.2s var(--ease-out), transform 0.2s var(--ease-out);
+    }
+    .btn-name { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
+    .btn-name svg { width: 16px; height: 16px; flex-shrink: 0; }
+    .btn-desc { font-size: 12px; color: var(--text-2); }
+    .btn:hover:not(:disabled) { transform: translateY(-1px); }
+    .btn:active:not(:disabled) { transform: translateY(0); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-approve { background: #047857; border-color: #059669; }
+    .btn-approve .btn-desc { color: #d1fae5; }
+    .btn-approve:hover:not(:disabled) { background: #059669; }
+    .btn-decline .btn-name svg { color: var(--bad); }
+    .btn-decline:hover:not(:disabled) { border-color: rgba(248,113,113,0.6); }
+    .btn-fail .btn-name svg { color: var(--warn); }
+    .btn-fail:hover:not(:disabled) { border-color: rgba(251,191,36,0.6); }
+    .btn-cancel .btn-name svg { color: var(--muted); }
+    .btn-cancel:hover:not(:disabled) { border-color: rgba(165,168,192,0.6); }
+
+    /* Resultado (estado final) */
+    .result {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      padding: 16px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: var(--surface-2);
+    }
+    .result svg { width: 22px; height: 22px; flex-shrink: 0; margin-top: 1px; }
+    .result h2 { font-size: 14px; font-weight: 600; }
+    .result p  { font-size: 13px; color: var(--text-2); margin-top: 4px; }
+    .result code {
+      font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+      font-size: 12px;
+      color: var(--text);
+    }
+    .result-APPROVED  svg { color: var(--ok); }
+    .result-DECLINED  svg,
+    .result-FAILED    svg { color: var(--bad); }
+    .result-CANCELLED svg { color: var(--muted); }
+    .result-REFUNDED  svg { color: var(--brand-ink); }
+
+    .close-row {
       display: flex;
       align-items: center;
-      justify-content: center;
-      gap: 8px;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 12px;
+      font-size: 12px;
+      color: var(--text-2);
     }
-    .btn:hover:not(:disabled) { opacity: 0.85; transform: translateY(-1px); }
-    .btn:active:not(:disabled) { transform: translateY(0); }
-    .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .link-btn {
+      background: none;
+      border: none;
+      color: var(--brand-ink);
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
 
-    .btn-approve  { background: linear-gradient(135deg, #059669, #34d399); color: #fff; }
-    .btn-decline  { background: linear-gradient(135deg, #dc2626, #f87171); color: #fff; }
-    .btn-fail     { background: linear-gradient(135deg, #b45309, #fbbf24); color: #fff; }
-    .btn-cancel   { background: rgba(148,163,184,0.12); color: #94a3b8; border: 1px solid rgba(148,163,184,0.2); }
-    .btn-refund   { background: linear-gradient(135deg, #7c3aed, #a78bfa); color: #fff; }
-
-    .btn-row {
+    /* Datos técnicos */
+    .tech {
+      margin-top: 24px;
+      border-top: 1px solid var(--line);
+      padding-top: 16px;
+    }
+    .tech summary {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-2);
+      cursor: pointer;
+      list-style: none;
       display: flex;
-      gap: 10px;
+      align-items: center;
+      gap: 6px;
     }
-    .btn-row .btn { flex: 1; }
+    .tech summary::-webkit-details-marker { display: none; }
+    .tech summary svg { width: 14px; height: 14px; transition: transform 0.2s var(--ease-out); }
+    .tech[open] summary svg { transform: rotate(90deg); }
+    .tech dl {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 8px 16px;
+      margin-top: 12px;
+      font-size: 12px;
+    }
+    .tech dt { color: var(--text-2); }
+    .tech dd {
+      text-align: right;
+      overflow-wrap: anywhere;
+      font-variant-numeric: tabular-nums;
+    }
+    .tech dd.mono { font-family: ui-monospace, 'Cascadia Code', Consolas, monospace; }
 
-    /* Terminal state */
-    .terminal-msg {
-      text-align: center;
-      padding: 20px;
-      background: rgba(15, 23, 42, 0.5);
-      border-radius: 10px;
-      font-size: 13px;
-      color: #64748b;
-    }
-    .terminal-msg .icon { font-size: 28px; display: block; margin-bottom: 8px; }
-
-    /* Loading / error states */
-    .loading, .error-state {
-      text-align: center;
-      padding: 20px 0;
-    }
+    /* Carga y error */
+    .loading, .error-state { text-align: center; padding: 24px 0; font-size: 13px; color: var(--text-2); }
     .spinner {
-      width: 32px; height: 32px;
-      border: 3px solid rgba(139, 92, 246, 0.2);
-      border-top-color: #a78bfa;
+      width: 28px; height: 28px;
+      border: 3px solid rgba(196, 181, 253, 0.2);
+      border-top-color: var(--brand-ink);
       border-radius: 50%;
       animation: spin 0.7s linear infinite;
       margin: 0 auto 12px;
     }
     @keyframes spin { to { transform: rotate(360deg); } }
+    .error-state { color: #fca5a5; }
 
-    .error-state p { color: #f87171; font-size: 13px; }
-
-    /* Feedback toast */
+    /* Aviso flotante */
     .toast {
       position: fixed;
       bottom: 20px;
       left: 50%;
       transform: translateX(-50%) translateY(80px);
-      background: #1e293b;
-      border: 1px solid rgba(139,92,246,0.3);
+      max-width: calc(100vw - 32px);
+      background: var(--surface-2);
+      border: 1px solid var(--line);
       border-radius: 10px;
-      padding: 10px 20px;
+      padding: 10px 18px;
       font-size: 13px;
       font-weight: 500;
-      color: #e2e8f0;
-      transition: transform 0.3s ease;
-      white-space: nowrap;
+      box-shadow: 0 12px 24px -8px rgba(0, 0, 0, 0.5);
+      transition: transform 0.35s var(--ease-out);
       z-index: 1000;
     }
     .toast.show { transform: translateX(-50%) translateY(0); }
-    .toast.success { border-color: rgba(52,211,153,0.4); color: #34d399; }
-    .toast.error   { border-color: rgba(248,113,113,0.4); color: #f87171; }
+    .toast.success { border-color: rgba(52,211,153,0.5); color: #6ee7b7; }
+    .toast.error   { border-color: rgba(248,113,113,0.5); color: #fca5a5; }
 
-    .payment-id-small {
-      font-size: 10px;
-      font-family: monospace;
-      color: #475569;
-      text-align: center;
-      margin-top: 20px;
+    @media (max-width: 420px) {
+      body { padding: 16px; }
+      .card { padding: 22px; }
+      .test-banner { margin: -22px -22px 20px; padding: 10px 22px; }
+      .amount { font-size: 30px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
     }
   </style>
 </head>
 <body>
 
-<div class="card">
-  <div class="header">
-    <div class="logo">💳</div>
-    <div class="header-text">
-      <h1>Fake Payment Gateway</h1>
-      <p>Simulador de pagos — demo</p>
-    </div>
+<main class="card">
+  <div class="test-banner" role="note">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3"/>
+      <path d="M7.5 15h9"/>
+    </svg>
+    <p><strong>Modo de prueba</strong> · No se mueve dinero real</p>
   </div>
 
-  <div id="content">
+  <header class="header">
+    <div class="logo" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <rect x="3" y="6" width="18" height="12" rx="2.5"/>
+        <path d="M3 10.5h18" stroke-dasharray="2.5 2"/>
+        <path d="M7 14.5h4"/>
+      </svg>
+    </div>
+    <div class="header-text">
+      <h1>CapySoft Payment Sandbox</h1>
+      <p>Checkout de prueba</p>
+    </div>
+  </header>
+
+  <div id="content" aria-live="polite">
     <div class="loading">
       <div class="spinner"></div>
-      <p style="color:#64748b;font-size:13px;">Cargando información del pago…</p>
+      Cargando el pago…
     </div>
   </div>
+</main>
 
-  <p class="payment-id-small" id="payment-id-label"></p>
-</div>
-
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
   // ─── Config ───────────────────────────────────────────────────────────────
@@ -247,42 +333,52 @@
   // (p. ej. http://192.168.1.8:4001), donde "localhost" sería el propio teléfono.
   const GATEWAY_URL = window.location.origin;
   const POLL_MS     = 3000;
+  const CLOSE_AFTER_S = 5;
+
+  const STATUS_LABEL = {
+    PENDING: 'Pendiente', PROCESSING: 'Procesando', APPROVED: 'Aprobado',
+    DECLINED: 'Rechazado', FAILED: 'Fallido', CANCELLED: 'Cancelado', REFUNDED: 'Reembolsado',
+  };
+  const METHOD_LABEL = { CARD: 'tarjeta', PSE: 'PSE', QR: 'código QR' };
+
+  const ICON = {
+    approve: '<path d="M20 6 9 17l-5-5"/>',
+    decline: '<circle cx="12" cy="12" r="9"/><path d="m15 9-6 6M9 9l6 6"/>',
+    fail:    '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
+    cancel:  '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
+    refund:  '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
+    chevron: '<path d="m9 18 6-6-6-6"/>',
+  };
+  const svg = (name) =>
+    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[name]}</svg>`;
 
   // ─── Estado ───────────────────────────────────────────────────────────────
   let paymentId    = null;
-  let currentData  = null;
   let pollInterval = null;
+  let closeTimer   = null;
+  let detailsOpen  = false;
 
   // ─── Init ─────────────────────────────────────────────────────────────────
   window.addEventListener('DOMContentLoaded', () => {
-    const params = new URLSearchParams(window.location.search);
-    paymentId = params.get('id');
-
+    paymentId = new URLSearchParams(window.location.search).get('id');
     if (!paymentId) {
-      renderError('No se especificó un ID de pago. Abrí esta página con ?id=fake_xxx');
+      renderError('No se indicó el pago. Abre esta página con ?id=fake_…');
       return;
     }
-
-    document.getElementById('payment-id-label').textContent = paymentId;
     loadPayment();
   });
 
   // ─── Fetch pago ───────────────────────────────────────────────────────────
   async function loadPayment() {
     try {
-      const res  = await fetch(`${GATEWAY_URL}/public/payments/${paymentId}`);
+      const res = await fetch(`${GATEWAY_URL}/public/payments/${encodeURIComponent(paymentId)}`);
+      if (res.status === 404) throw new Error('el pago no existe');
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      currentData = await res.json();
-      render(currentData);
-
-      // Si es estado no terminal, iniciar polling para refrescar el badge
-      if (!isTerminal(currentData.status)) {
-        startPolling();
-      } else {
-        stopPolling();
-      }
+      const data = await res.json();
+      render(data);
+      isTerminal(data.status) ? stopPolling() : startPolling();
     } catch (err) {
-      renderError(`No se pudo cargar el pago: ${err.message}`);
+      renderError(`No se pudo cargar el pago: ${err.message}.`);
     }
   }
 
@@ -290,13 +386,12 @@
     if (pollInterval) return;
     pollInterval = setInterval(async () => {
       try {
-        const res  = await fetch(`${GATEWAY_URL}/public/payments/${paymentId}`);
+        const res = await fetch(`${GATEWAY_URL}/public/payments/${encodeURIComponent(paymentId)}`);
         if (!res.ok) return;
         const data = await res.json();
-        currentData = data;
         render(data);
         if (isTerminal(data.status)) stopPolling();
-      } catch { /* silencioso */ }
+      } catch { /* silencioso: se reintenta en el siguiente ciclo */ }
     }, POLL_MS);
   }
 
@@ -308,144 +403,178 @@
   async function doAction(action) {
     disableButtons(true);
     try {
-      const res = await fetch(`${GATEWAY_URL}/public/checkout/${paymentId}/${action}`, {
+      const res = await fetch(`${GATEWAY_URL}/public/checkout/${encodeURIComponent(paymentId)}/${action}`, {
         method: 'POST',
       });
       if (!res.ok) {
-        const body = await res.text();
-        throw new Error(body || `HTTP ${res.status}`);
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.message || `HTTP ${res.status}`);
       }
-      showToast(actionLabel(action) + ' exitoso', 'success');
+      showToast(`Pago ${ACTION_DONE[action]}`, 'success');
 
       // Notificar a la ventana padre el resultado de la acción
       if (window.opener && !window.opener.closed) {
         window.opener.postMessage({ type: 'GATEWAY_ACTION', action }, '*');
       }
 
-      // Recargar info después de la acción
       await loadPayment();
-
-      // Cerrar el popup automáticamente en estados terminales
-      setTimeout(() => {
-        const terminalActions = ['approve', 'decline', 'fail', 'cancel'];
-        if (terminalActions.includes(action)) {
-          window.close();
-        }
-      }, 1500);
+      if (window.opener) scheduleClose();
     } catch (err) {
-      showToast('Error: ' + err.message, 'error');
+      showToast('No se pudo completar: ' + err.message, 'error');
       disableButtons(false);
     }
   }
 
-  function actionLabel(a) {
-    return { approve: 'Aprobado', decline: 'Rechazado', fail: 'Fallido', cancel: 'Cancelado', refund: 'Reembolsado' }[a] ?? a;
-  }
+  const ACTION_DONE = {
+    approve: 'aprobado', decline: 'rechazado', fail: 'marcado como fallido', cancel: 'cancelado', refund: 'reembolsado',
+  };
 
   function disableButtons(disabled) {
     document.querySelectorAll('.btn').forEach(b => b.disabled = disabled);
+  }
+
+  // Cierra el popup tras unos segundos, con cuenta visible y opción de quedarse.
+  function scheduleClose() {
+    let left = CLOSE_AFTER_S;
+    const row = document.getElementById('close-row');
+    if (!row) return;
+    const paint = () => {
+      row.innerHTML = `<span>Esta ventana se cierra en ${left} s.</span>
+        <button class="link-btn" onclick="keepOpen()">Mantener abierta</button>`;
+    };
+    paint();
+    closeTimer = setInterval(() => {
+      left -= 1;
+      if (left <= 0) { clearInterval(closeTimer); window.close(); return; }
+      paint();
+    }, 1000);
+  }
+
+  function keepOpen() {
+    clearInterval(closeTimer);
+    const row = document.getElementById('close-row');
+    if (row) row.innerHTML = `<span>La ventana queda abierta.</span>
+      <button class="link-btn" onclick="window.close()">Cerrar ahora</button>`;
   }
 
   // ─── Render ───────────────────────────────────────────────────────────────
   function render(data) {
     const terminal = isTerminal(data.status);
     const content  = document.getElementById('content');
+    const closeRow = document.getElementById('close-row')?.innerHTML ?? '';
+    const tech     = content.querySelector('.tech');
+    if (tech) detailsOpen = tech.open;
 
     content.innerHTML = `
-      <div class="info-grid">
-        <div class="info-row">
-          <span class="info-label">Estado</span>
-          <span class="status-badge status-${data.status}">
-            <span class="status-dot"></span>${data.status}
+      <section class="summary" aria-label="Resumen del pago">
+        <div class="summary-top">
+          <span class="summary-label">Total a pagar</span>
+          <span class="status-badge status-${esc(data.status)}">
+            <span class="status-dot"></span>${esc(STATUS_LABEL[data.status] ?? data.status)}
           </span>
         </div>
-        <div class="divider"></div>
-        <div class="info-row">
-          <span class="info-label">Monto</span>
-          <span class="amount-value">${formatMoney(data.amount, data.currency)}</span>
-        </div>
-        <div class="info-row">
-          <span class="info-label">Método</span>
-          <span class="info-value">${data.paymentMethod ?? '—'}</span>
-        </div>
-        <div class="info-row">
-          <span class="info-label">Referencia externa</span>
-          <span class="info-value" title="${data.externalReference}">${data.externalReference}</span>
-        </div>
-        <div class="info-row">
-          <span class="info-label">Creado</span>
-          <span class="info-value">${formatDate(data.createdAt)}</span>
-        </div>
-        <div class="info-row">
-          <span class="info-label">Actualizado</span>
-          <span class="info-value">${formatDate(data.updatedAt)}</span>
-        </div>
-      </div>
+        <div class="amount">${esc(formatMoney(data.amount, data.currency))}</div>
+        <div class="method">${esc(methodText(data.paymentMethod))}</div>
+      </section>
 
-      <div class="actions" id="actions">
-        ${terminal ? renderTerminal(data.status) : renderButtons(data.status)}
-      </div>
+      ${terminal ? renderResult(data.status) : renderButtons()}
+
+      <details class="tech"${detailsOpen ? ' open' : ''}>
+        <summary>${svg('chevron')} Datos técnicos</summary>
+        <dl>
+          <dt>ID del pago</dt>          <dd class="mono">${esc(data.paymentId ?? paymentId)}</dd>
+          <dt>Referencia externa</dt>   <dd class="mono">${esc(data.externalReference)}</dd>
+          <dt>Estado (API)</dt>         <dd class="mono">${esc(data.status)}</dd>
+          <dt>Creado</dt>               <dd>${esc(formatDate(data.createdAt))}</dd>
+          <dt>Actualizado</dt>          <dd>${esc(formatDate(data.updatedAt))}</dd>
+        </dl>
+      </details>
     `;
+    if (closeRow) {
+      const row = document.getElementById('close-row');
+      if (row) row.innerHTML = closeRow;
+    }
+    document.querySelector('.tech')?.addEventListener('toggle', e => { detailsOpen = e.target.open; });
   }
 
-  function renderButtons(status) {
+  function renderButtons() {
     // El reembolso es una operación del comercio (/admin con API key), no del pagador.
     return `
-      <div class="btn-row">
-        <button class="btn btn-approve" onclick="doAction('approve')">✅ Aprobar</button>
-        <button class="btn btn-decline" onclick="doAction('decline')">❌ Rechazar</button>
-      </div>
-      <div class="btn-row">
-        <button class="btn btn-fail"   onclick="doAction('fail')">⚠️ Fallar</button>
-        <button class="btn btn-cancel" onclick="doAction('cancel')">🚫 Cancelar</button>
+      <h2 class="section-title">Simula la respuesta</h2>
+      <p class="section-hint">Elige cómo termina este pago. Tu backend recibe el aviso por webhook.</p>
+      <div class="actions">
+        ${button('approve', 'Aprobar',  'El banco autoriza el cobro')}
+        ${button('decline', 'Rechazar', 'El banco niega el cobro')}
+        ${button('fail',    'Fallar',   'Error técnico al procesar')}
+        ${button('cancel',  'Cancelar', 'El cliente abandona el pago')}
       </div>
     `;
   }
 
-  function renderTerminal(status) {
-    const icons = { APPROVED: '✅', DECLINED: '❌', FAILED: '⚠️', CANCELLED: '🚫', REFUNDED: '↩️' };
-    const msgs  = {
-      APPROVED:  'Pago aprobado. El webhook fue enviado al backend.',
-      DECLINED:  'Pago rechazado. El webhook fue enviado al backend.',
-      FAILED:    'Pago fallido. El webhook fue enviado al backend.',
-      CANCELLED: 'Pago cancelado.',
-      REFUNDED:  'Pago reembolsado. El webhook payment.refunded fue enviado al backend.',
-    };
+  function button(action, name, desc) {
+    return `<button class="btn btn-${action}" onclick="doAction('${action}')">
+      <span class="btn-name">${svg(action)}${name}</span>
+      <span class="btn-desc">${desc}</span>
+    </button>`;
+  }
+
+  function renderResult(status) {
+    const info = {
+      APPROVED:  ['approve', 'Pago aprobado',     'payment.approved'],
+      DECLINED:  ['decline', 'Pago rechazado',    'payment.declined'],
+      FAILED:    ['fail',    'Pago fallido',      'payment.failed'],
+      CANCELLED: ['cancel',  'Pago cancelado',    'payment.cancelled'],
+      REFUNDED:  ['refund',  'Pago reembolsado',  'payment.refunded'],
+    }[status];
+    if (!info) return '';
+    const [icon, title, event] = info;
     return `
-      <div class="terminal-msg">
-        <span class="icon">${icons[status] ?? '⏹'}</span>
-        ${msgs[status] ?? 'Estado terminal — no se permiten más acciones.'}
+      <div class="result result-${esc(status)}">
+        ${svg(icon)}
+        <div>
+          <h2>${title}</h2>
+          <p>El aviso <code>${event}</code> quedó en cola para tu backend. No se permiten más acciones en este pago.</p>
+        </div>
       </div>
+      <div class="close-row" id="close-row"></div>
     `;
   }
 
   function renderError(msg) {
-    document.getElementById('content').innerHTML = `
-      <div class="error-state">
-        <p>⚠️ ${msg}</p>
-      </div>
-    `;
+    stopPolling();
+    document.getElementById('content').innerHTML = `<div class="error-state">${esc(msg)}</div>`;
   }
 
   // ─── Helpers ──────────────────────────────────────────────────────────────
+  // Los datos del pago los envía el sistema cliente: se escapan antes de pasar por innerHTML.
+  function esc(value) {
+    return String(value ?? '').replace(/[&<>"']/g, c => (
+      { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+    ));
+  }
+
   function isTerminal(status) {
     return ['APPROVED', 'DECLINED', 'FAILED', 'CANCELLED', 'REFUNDED'].includes(status);
   }
 
+  function methodText(method) {
+    return method ? `Pago con ${METHOD_LABEL[method] ?? method}` : 'Método no indicado';
+  }
+
   function formatMoney(amount, currency) {
-    if (!amount) return '—';
-    return new Intl.NumberFormat('es-CO', {
-      style: 'currency',
-      currency: currency ?? 'COP',
-      minimumFractionDigits: 0,
-    }).format(amount);
+    if (amount == null) return '—';
+    try {
+      return new Intl.NumberFormat('es-CO', {
+        style: 'currency', currency: currency ?? 'COP', minimumFractionDigits: 0,
+      }).format(amount);
+    } catch {
+      return `${amount} ${currency ?? ''}`.trim();
+    }
   }
 
   function formatDate(iso) {
     if (!iso) return '—';
-    return new Date(iso).toLocaleString('es-CO', {
-      dateStyle: 'short', timeStyle: 'short',
-    });
+    return new Date(iso).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' });
   }
 
   function showToast(msg, type = '') {
