@@ -11,24 +11,92 @@ Nació dentro de la plataforma [TuEvento](https://github.com/lozano2303/TuEvento
 Requisitos: Docker con Docker Compose.
 
 ```bash
-docker compose up -d
+docker compose up -d     # pasarela en :4001 y su PostgreSQL en :5435
 
 curl -X POST http://localhost:4001/public/payments -H "Content-Type: application/json" \
   -d '{"externalReference":"DEMO-1","amount":50000,"currency":"COP","paymentMethod":"CARD"}'
-
-# abrir en el navegador el checkout del paymentId devuelto
-http://localhost:4001/pay.html?id=fake_...
 ```
 
-Los valores por defecto de `docker-compose.yml` sirven solo para desarrollo. Para cambiarlos, copie `.env.example` a `.env`; lo más común es ajustar:
+Abra en el navegador `http://localhost:4001/pay.html?id=<paymentId devuelto>` y elija cómo termina el pago. Así ya funciona sola; para que avise a su sistema, siga la sección siguiente.
 
-| Variable | Para qué |
-|---|---|
-| `PAYMENT_CALLBACK_URL` | Endpoint de su sistema que recibe los webhooks (por defecto `http://host.docker.internal:8080/api/v1/webhooks/payment`) |
-| `WEBHOOK_SECRET` | Secreto HMAC compartido con su sistema |
-| `ADMIN_API_KEY` | API key de `/admin/**` (cabecera `X-Api-Key`), mínimo 16 caracteres |
+## Cómo se conecta con su sistema
 
-Lista completa en [07 — Despliegue y operación](docs/07-despliegue-y-operacion.md#2-variables-de-entorno).
+La pasarela corre en su propio contenedor, con su propia base de datos, y su sistema habla con ella solo por HTTP:
+
+```mermaid
+sequenceDiagram
+    participant F as Su frontend
+    participant B as Su backend
+    participant P as Pasarela (:4001)
+    B->>P: POST /public/payments
+    P-->>B: paymentId (PENDING)
+    B-->>F: paymentId
+    F->>P: abre /pay.html?id=paymentId (popup o WebView)
+    Note over P: el usuario elige Aprobar, Rechazar, Fallar o Cancelar
+    P-->>F: postMessage GATEWAY_ACTION (solo una pista para refrescar)
+    P->>B: POST webhook firmado (X-Signature)
+    B-->>P: 200
+    B->>P: GET /public/payments/{id} (opcional, para conciliar)
+    B->>P: POST /admin/payments/{id}/refund con X-Api-Key (opcional)
+```
+
+1. **Su backend crea el pago** con `POST {URL de la pasarela}/public/payments` y guarda el `paymentId` junto a su orden.
+2. **Su frontend lleva al usuario al checkout**: `{URL de la pasarela}/pay.html?id={paymentId}`, en un popup en web o en un WebView en móvil.
+3. **La pasarela avisa a su backend** con un `POST` a `PAYMENT_CALLBACK_URL`, firmado con `WEBHOOK_SECRET` en la cabecera `X-Signature`. Su backend verifica la firma, descarta repetidos por `eventId` y responde 2xx. Si no responde, la pasarela reintenta hasta 9 veces en unas 24 h.
+4. **Cancelar o reembolsar** es cosa de su backend: `POST /admin/payments/{id}/cancel` o `/refund` con la cabecera `X-Api-Key`.
+
+### Qué va en cada `.env`
+
+Hay tres valores que **deben coincidir** entre la pasarela y su sistema:
+
+| Pasarela (`.env` de este repo) | Su backend (`.env` del sistema cliente) | Qué es |
+|---|---|---|
+| `WEBHOOK_SECRET` | El mismo secreto, para verificar `X-Signature` (en TuEvento: `WEBHOOK_SECRET`) | Secreto HMAC compartido. Use una cadena larga y aleatoria |
+| `ADMIN_API_KEY` | La misma clave, que envía en `X-Api-Key` (en TuEvento: `FAKE_GATEWAY_API_KEY`) | Llave de `/admin/**`, mínimo 16 caracteres; sin ella la pasarela no arranca |
+| `PAYMENT_CALLBACK_URL` | La ruta de su controlador de webhooks (en TuEvento: `/api/v1/webhooks/payment`) | A dónde llegan los avisos |
+
+Y cada lado necesita saber dónde está el otro:
+
+| Dónde | Variable | Valor |
+|---|---|---|
+| Su backend | URL de la pasarela (en TuEvento: `FAKE_GATEWAY_URL`) | `http://localhost:4001` si su backend corre en su equipo |
+| Su frontend | URL pública de la pasarela, para abrir el checkout (en TuEvento: `VITE_GATEWAY_URL`) | La que alcanza el navegador o el teléfono del usuario |
+| Pasarela | `PAYMENT_CALLBACK_URL` | La que alcanza el contenedor de la pasarela (ver la tabla siguiente) |
+
+Ejemplo, con su backend en el puerto 8080 de su equipo:
+
+```dotenv
+# .env de la pasarela (este repo)
+PAYMENT_CALLBACK_URL=http://host.docker.internal:8080/api/v1/webhooks/payment
+WEBHOOK_SECRET=pon-aqui-un-secreto-largo-y-aleatorio
+ADMIN_API_KEY=pon-aqui-una-llave-de-al-menos-16
+
+# .env de su backend (los nombres los decide su sistema)
+PAYMENT_GATEWAY_URL=http://localhost:4001
+WEBHOOK_SECRET=pon-aqui-un-secreto-largo-y-aleatorio
+PAYMENT_GATEWAY_API_KEY=pon-aqui-una-llave-de-al-menos-16
+```
+
+### Qué URL usar según dónde corre cada cosa
+
+| Su backend corre… | `PAYMENT_CALLBACK_URL` (pasarela → backend) | URL de la pasarela (backend → pasarela) |
+|---|---|---|
+| En su equipo (IDE, `mvn`, `npm`) | `http://host.docker.internal:<puerto>/<ruta>` | `http://localhost:4001` |
+| En otro Docker Compose de su equipo | `http://host.docker.internal:<puerto publicado>/<ruta>` | `http://host.docker.internal:4001` |
+| En el mismo Compose que la pasarela | `http://<servicio del backend>:<puerto>/<ruta>` | `http://fake-payment-gateway:4001` |
+| En un servidor | La URL interna o pública del backend | La URL interna o pública de la pasarela |
+
+Para probar desde un **teléfono** (Expo, WebView), el frontend debe abrir el checkout con la IP de su equipo en la red local, por ejemplo `http://192.168.1.8:4001/pay.html?id=...`: en el teléfono, `localhost` es el propio teléfono. El checkout usa su propio origen para llamar a la API, así que no necesita nada más.
+
+Para revisar que todo quedó bien conectado, pague un pedido de prueba y mire los avisos:
+
+```bash
+curl -H "X-Api-Key: $ADMIN_API_KEY" "http://localhost:4001/admin/webhooks?limit=5"
+```
+
+`DELIVERED` significa que su backend respondió 2xx. Si ve `PENDING` con `lastError` lleno, la pasarela no llega a `PAYMENT_CALLBACK_URL` o su backend rechaza la firma.
+
+La guía completa, con código de verificación de la firma en Java, Node.js y Python, está en [06 — Guía de integración](docs/06-guia-de-integracion.md). Todas las variables, en [07 — Despliegue y operación](docs/07-despliegue-y-operacion.md#2-variables-de-entorno).
 
 ### Sin Docker
 
@@ -39,6 +107,8 @@ docker compose up -d postgres-fake-gateway   # o su propio PostgreSQL
 export POSTGRES_PORT=5435 ADMIN_API_KEY=dev-admin-key-change-in-production
 ./mvnw spring-boot:run
 ```
+
+En este caso la pasarela corre en su equipo: use `http://localhost:<puerto>/<ruta>` en `PAYMENT_CALLBACK_URL`.
 
 ## Características
 
