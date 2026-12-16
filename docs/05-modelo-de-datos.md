@@ -1,6 +1,6 @@
 # 05 — Modelo de datos
 
-**Producto:** CapySoft Payment Sandbox (CPS) 1.1.0 · **Versión del documento:** 1.1 · **Fecha:** 2026-12-15
+**Producto:** CapySoft Payment Sandbox (CPS) 1.2.0 · **Versión del documento:** 1.1 · **Fecha:** 2026-12-15
 
 ---
 

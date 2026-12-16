@@ -1,6 +1,6 @@
 # 08 — Plan de pruebas
 
-**Producto:** CapySoft Payment Sandbox (CPS) 1.1.0 · **Versión del documento:** 1.1 · **Fecha:** 2026-12-15
+**Producto:** CapySoft Payment Sandbox (CPS) 1.2.0 · **Versión del documento:** 1.1 · **Fecha:** 2026-12-15
 **Estructura de referencia:** ISO/IEC/IEEE 29119-3 (simplificada)
 
 ---
@@ -74,7 +74,7 @@ Tests run: 81, Failures: 0, Errors: 0, Skipped: 0 — BUILD SUCCESS
 | CP-17 | RF-12 | Listar | Crear 3 pagos y `GET /admin/payments` | Arreglo con al menos esos 3 |
 | CP-18 | IU-01, IU-02 | Checkout muestra el pago | Abrir `/pay.html?id={id}` | Estado, monto en formato moneda, método, referencia y fechas |
 | CP-19 | IU-03 | Botones según estado | Abrir con pago `PENDING` y luego `APPROVED` | `PENDING`: 4 botones; `APPROVED`: mensaje terminal |
-| CP-20 | IU-05 | Comunicación con ventana padre | Abrir como popup desde el frontend web y aprobar | La ventana padre recibe `GATEWAY_ACTION`; el popup se cierra a los ~1,5 s |
+| CP-20 | IU-05 | Comunicación con ventana padre | Abrir como popup desde el frontend web y aprobar | La ventana padre recibe `GATEWAY_ACTION`; el popup muestra una cuenta de 3 s y se cierra |
 | CP-21 | IU-06, IU-07 | Acceso móvil y errores | Abrir por IP LAN desde un teléfono; abrir sin `id` | Carga correcta; mensaje de error sin `id` |
 | CP-22 | RNF-04 | `CHECK` de estado | `UPDATE payments SET status='X'` directo en BD | La BD rechaza la sentencia |
 | CP-23 | RNF-05 | Unicidad de `eventId` | Revisar `webhook_event_id` tras varias transiciones | Valor distinto en cada transición |

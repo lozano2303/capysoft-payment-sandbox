@@ -4,12 +4,15 @@ All notable changes to the fake-payment-gateway are documented here.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-16
+
 ### Changed
 
 - Checkout page branded as CapySoft Payment Sandbox (drawn logo, favicon, page title) with a visible test-mode banner.
 - Checkout redesigned for integrators: the amount leads, statuses and messages in Spanish, each simulated outcome explains what it stands for, technical data (payment ID, reference, API status, dates) folded under "Datos técnicos", drawn icons instead of emoji, no gradients, better contrast, visible focus and a screen-reader status region.
 - After a final action the popup shows a 3 s countdown with an option to keep it open, instead of closing after 1.5 s.
 - README explains how a client system connects: request flow, which values must match in each `.env` (`WEBHOOK_SECRET`, `ADMIN_API_KEY`, `PAYMENT_CALLBACK_URL`) and which URL to use depending on where each side runs.
+- Docs 00 to 10 and README updated for 1.2.0; new resolved limitation L-16; roadmap items that were planned for 1.2.0 move to 1.3.0.
 
 ### Security
 

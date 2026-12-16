@@ -2,7 +2,7 @@
 
 Pasarela de pagos *sandbox* desarrollada por **CapySoft**. Reproduce el ciclo de vida completo de una transacción (creación, checkout hospedado, aprobación, rechazo, falla, cancelación y reembolso) con persistencia propia y webhooks firmados con HMAC-SHA256, para que los sistemas cliente se integren y prueben sus cobros sin depender de un proveedor externo ni mover dinero real.
 
-> Artefacto: `com.capysoft:fake-payment-gateway:1.1.0` — "fake" se refiere al dinero, no al software.
+> Artefacto: `com.capysoft:fake-payment-gateway:1.2.0` — "fake" se refiere al dinero, no al software.
 
 Nació dentro de la plataforma [TuEvento](https://github.com/lozano2303/TuEvento) y desde la versión 1.0.0 vive en este repositorio propio, con su historial completo. Cualquier sistema que hable HTTP la puede usar; TuEvento sigue siendo su integración de referencia.
 

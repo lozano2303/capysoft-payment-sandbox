@@ -1,6 +1,6 @@
 # 01 — Especificación de Requisitos de Software (SRS)
 
-**Producto:** CapySoft Payment Sandbox (CPS) · **Versión del producto:** 1.1.0
+**Producto:** CapySoft Payment Sandbox (CPS) · **Versión del producto:** 1.2.0
 **Versión del documento:** 1.2 · **Fecha:** 2026-12-15 · **Elaborado por:** CapySoft
 **Estructura de referencia:** ISO/IEC/IEEE 29148:2018 (sucesor de IEEE 830)
 
@@ -110,7 +110,7 @@ flowchart LR
 | IU-02 | El checkout DEBE mostrar estado, monto con formato de moneda, método, referencia externa y fechas de creación y actualización. | Alta | Implementado |
 | IU-03 | El checkout DEBE ofrecer las acciones Aprobar, Rechazar, Fallar y Cancelar mientras el pago esté en `PENDING`, usando los endpoints públicos `/public/checkout/{id}/{acción}`. El checkout NO DEBE ofrecer el reembolso, que es una operación del comercio. | Alta | Implementado |
 | IU-04 | El checkout DEBE refrescar el estado cada 3 s mientras el pago no sea terminal. | Media | Implementado |
-| IU-05 | Si el checkout fue abierto como popup, DEBE notificar a la ventana que lo abrió mediante `postMessage({type:'GATEWAY_ACTION', action})` y cerrarse 1,5 s después de una acción terminal. | Media | Implementado |
+| IU-05 | Si el checkout fue abierto como popup, DEBE notificar a la ventana que lo abrió mediante `postMessage({type:'GATEWAY_ACTION', action})` y cerrarse tras una cuenta visible de 3 s después de una acción terminal, con opción de mantenerse abierto. | Media | Implementado |
 | IU-06 | El checkout DEBE resolver la URL de la API con el mismo origen desde el que se sirvió, para funcionar cuando se abre por IP de red local desde un teléfono. | Media | Implementado |
 | IU-07 | Si falta el parámetro `id` o el pago no existe, el checkout DEBE mostrar un mensaje de error comprensible. | Media | Implementado |
 

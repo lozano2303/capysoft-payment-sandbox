@@ -1,6 +1,6 @@
 # 06 — Guía de integración
 
-**Producto:** CapySoft Payment Sandbox (CPS) 1.1.0 · **Versión del documento:** 1.1 · **Fecha:** 2026-12-15
+**Producto:** CapySoft Payment Sandbox (CPS) 1.2.0 · **Versión del documento:** 1.1 · **Fecha:** 2026-12-15
 
 Esta guía lleva a un equipo desde cero hasta un flujo de cobro funcional con CPS. Se usa la integración de TuEvento como implementación de referencia.
 

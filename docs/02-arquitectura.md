@@ -1,6 +1,6 @@
 # 02 — Documento de arquitectura de software (SAD)
 
-**Producto:** CapySoft Payment Sandbox (CPS) 1.1.0 · **Versión del documento:** 1.2 · **Fecha:** 2026-12-15
+**Producto:** CapySoft Payment Sandbox (CPS) 1.2.0 · **Versión del documento:** 1.2 · **Fecha:** 2026-12-15
 
 ---
 
@@ -172,7 +172,7 @@ sequenceDiagram
         CPS->>DB: Marcar DELIVERED
     end
     CO-->>FE: postMessage {type: GATEWAY_ACTION, action: approve}
-    CO->>CO: window.close() tras 1,5 s
+    CO->>CO: window.close() tras una cuenta visible de 3 s
     FE->>BE: Consultar estado de la orden
     BE-->>FE: Pagada
 ```

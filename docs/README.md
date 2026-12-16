@@ -1,9 +1,9 @@
 # CapySoft Payment Sandbox — Documentación del producto
 
-> **Artefacto técnico:** `com.capysoft:fake-payment-gateway:1.1.0`
+> **Artefacto técnico:** `com.capysoft:fake-payment-gateway:1.2.0`
 > **Fabricante:** CapySoft
 > **Tipo de producto:** pasarela de pagos *sandbox* (entorno de pruebas transaccional)
-> **Estado:** 1.1.0 — repositorio propio; en uso como pasarela por defecto de la plataforma TuEvento
+> **Estado:** 1.2.0 — repositorio propio; en uso como pasarela por defecto de la plataforma TuEvento
 > **Licencia:** [MIT](../LICENSE)
 
 CapySoft Payment Sandbox (en adelante **CPS** o "el Sandbox") es un microservicio desarrollado por CapySoft que reproduce el ciclo de vida completo de una pasarela de pagos real: creación de transacciones, checkout hospedado, máquina de estados con reglas de negocio, persistencia propia, notificaciones *webhook* firmadas con HMAC-SHA256, entrega persistente con reintentos y bitácora de auditoría de entregas.
@@ -42,3 +42,4 @@ No es un *mock*. Un mock vive dentro del proceso que se prueba y devuelve respue
 | 1.0 | 2026-10-24 | CapySoft | Versión inicial del conjunto documental para la release 1.0.0 |
 | 1.1 | 2026-10-24 | CapySoft | Actualización tras resolver L-01, L-02, L-03, L-04, L-09 y L-12; nuevo ADR-006 |
 | 1.2 | 2026-12-15 | CapySoft | Release 1.1.0: *outbox* de webhooks (ADR-007); L-07, L-13 y L-14 resueltas |
+| 1.3 | 2026-12-16 | CapySoft | Release 1.2.0: checkout para integradores y guía de conexión en el README; L-16 resuelta |

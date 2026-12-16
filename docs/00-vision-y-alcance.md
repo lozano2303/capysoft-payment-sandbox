@@ -1,6 +1,6 @@
 # 00 — Visión y alcance
 
-**Producto:** CapySoft Payment Sandbox (CPS) · **Versión del producto:** 1.1.0 · **Versión del documento:** 1.1 · **Fecha:** 2026-12-15
+**Producto:** CapySoft Payment Sandbox (CPS) · **Versión del producto:** 1.2.0 · **Versión del documento:** 1.1 · **Fecha:** 2026-12-15
 
 ---
 
@@ -52,7 +52,7 @@ Este punto es central para entender qué es CPS.
 | Auditoría | No | **Sí** | Cada intento de entrega queda en `webhook_delivery_logs` (intento, HTTP status, error, fecha) |
 | Interfaz de usuario | No | **Sí** | Checkout hospedado `pay.html` con *polling*, integración con popup web y WebView móvil |
 | Despliegue independiente | No | **Sí** | `Dockerfile` multi-etapa, servicio propio en `docker-compose.yml` |
-| Ciclo de vida propio | No | **Sí** | Versionado semántico (1.1.0), `CHANGELOG.md`, esta documentación |
+| Ciclo de vida propio | No | **Sí** | Versionado semántico (1.2.0), `CHANGELOG.md`, esta documentación |
 | Consumible por cualquier cliente | No | **Sí** | El contrato no tiene nada específico de TuEvento: cualquier sistema que hable HTTP puede integrarse |
 
 ### 3.3 Cómo se integra la plataforma TuEvento
@@ -79,7 +79,7 @@ El artefacto Maven conserva el identificador histórico `fake-payment-gateway`. 
 
 ## 6. Alcance
 
-### 6.1 Dentro del alcance (v1.1.0)
+### 6.1 Dentro del alcance (v1.2.0)
 
 - Creación y consulta de pagos con referencia externa, monto, moneda y método (`QR`, `CARD`, `PSE`).
 - Checkout hospedado con actualización automática del estado.

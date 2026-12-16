@@ -1,6 +1,6 @@
 # 07 — Despliegue y operación
 
-**Producto:** CapySoft Payment Sandbox (CPS) 1.1.0 · **Versión del documento:** 1.3 · **Fecha:** 2026-12-15
+**Producto:** CapySoft Payment Sandbox (CPS) 1.2.0 · **Versión del documento:** 1.3 · **Fecha:** 2026-12-15
 
 ---
 
@@ -60,14 +60,14 @@ cp .env.example .env            # ajuste valores
 2. **runtime** — `eclipse-temurin:21-jre-alpine` con solo `app.jar`; expone 4001.
 
 ```bash
-docker build -t capysoft/payment-sandbox:1.1.0 .
+docker build -t capysoft/payment-sandbox:1.2.0 .
 docker run -d --name cps -p 4001:4001 \
   -e POSTGRES_HOST=host.docker.internal -e POSTGRES_PORT=5435 \
   -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=*** \
   -e PAYMENT_CALLBACK_URL=http://host.docker.internal:8080/api/v1/webhooks/payment \
   -e WEBHOOK_SECRET=*** \
   -e ADMIN_API_KEY=*** \
-  capysoft/payment-sandbox:1.1.0
+  capysoft/payment-sandbox:1.2.0
 ```
 
 ## 5. Docker Compose
@@ -91,7 +91,7 @@ Un sistema cliente que tenga su propio Compose (como TuEvento) puede seguir decl
 - **Render / PaaS:** desplegar como *Web Service* Docker apuntando al `Dockerfile` de la raíz de este repositorio, con una base PostgreSQL administrada y las variables de la sección 2. El backend cliente apunta su `FAKE_GATEWAY_URL` a la URL pública asignada (en el plan de TuEvento: `https://tuevento-fake-gateway.onrender.com`) y configura `FAKE_GATEWAY_API_KEY` con el mismo valor que `ADMIN_API_KEY`.
 - **Kubernetes:** un `Deployment` con 1 réplica, un `Service` ClusterIP en 4001, `Secret` para `POSTGRES_PASSWORD`, `WEBHOOK_SECRET` y `ADMIN_API_KEY`, y `ConfigMap` para el resto. `/admin/**` queda protegido por API key; como defensa en profundidad se puede exponer por `Ingress` solo `/pay.html` y `/public/**` (ver [09](09-seguridad.md)).
 
-> Mantenga **una sola réplica** en la 1.1.0: no hay control de concurrencia optimista sobre los pagos (L-08).
+> Mantenga **una sola réplica** en la 1.2.0: no hay control de concurrencia optimista sobre los pagos (L-08).
 
 ## 7. Verificación tras el despliegue (smoke test)
 

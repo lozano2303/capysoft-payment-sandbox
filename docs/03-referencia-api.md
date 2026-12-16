@@ -1,6 +1,6 @@
 # 03 — Referencia de la API
 
-**Producto:** CapySoft Payment Sandbox (CPS) 1.1.0 · **Versión del documento:** 1.2 · **Fecha:** 2026-12-15
+**Producto:** CapySoft Payment Sandbox (CPS) 1.2.0 · **Versión del documento:** 1.2 · **Fecha:** 2026-12-15
 
 ---
 
@@ -247,7 +247,8 @@ curl -X POST -H "X-Api-Key: $KEY" http://localhost:4001/admin/webhooks/5b0e9a52-
   { type: 'GATEWAY_ACTION', action: 'approve' | 'decline' | 'fail' | 'cancel' }
   ```
 
-  y se cierra a los 1,5 s. El sistema cliente **no** debe tomar este mensaje como confirmación de pago: la fuente de verdad es el webhook firmado o una consulta a la API.
+  y se cierra tras una cuenta visible de 3 s (el usuario puede mantenerla abierta). El sistema cliente **no** debe tomar este mensaje como confirmación de pago: la fuente de verdad es el webhook firmado o una consulta a la API.
+- Escapa los datos del pago antes de mostrarlos: un `externalReference` con HTML se muestra como texto.
 - Usa el mismo origen desde el que se cargó para llamar a la API, así que funciona abierta desde un teléfono por la IP de la red local (`http://192.168.x.x:4001/pay.html?id=...`).
 
 ## 8. Colección de pruebas rápida
