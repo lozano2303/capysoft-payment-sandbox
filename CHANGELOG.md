@@ -4,6 +4,11 @@ All notable changes to the fake-payment-gateway are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- CI publishes the Docker image to GitHub Container Registry as `ghcr.io/lozano2303/capysoft-payment-sandbox`: `X.Y.Z`, `X.Y` and `latest` for version tags, `edge` and `sha-<commit>` for `main`, and a manual run to publish an existing tag. Pull requests only build it.
+- README and the deployment guide explain how to use the published image.
+
 ## [1.2.0] - 2026-12-16
 
 ### Changed

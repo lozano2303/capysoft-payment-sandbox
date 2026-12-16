@@ -19,6 +19,52 @@ curl -X POST http://localhost:4001/public/payments -H "Content-Type: application
 
 Abra en el navegador `http://localhost:4001/pay.html?id=<paymentId devuelto>` y elija cómo termina el pago. Así ya funciona sola; para que avise a su sistema, siga la sección siguiente.
 
+### Imagen publicada
+
+No hace falta clonar el repositorio: la imagen está en GitHub Container Registry como `ghcr.io/lozano2303/capysoft-payment-sandbox`.
+
+| Etiqueta | Qué trae |
+|---|---|
+| `1.2.0` | Exactamente esa versión |
+| `1.2` | La última corrección de la 1.2 (recomendada) |
+| `latest` | La última versión publicada |
+| `edge` | Lo último de `main`, sin versión; solo para probar |
+
+Para agregarla al `docker-compose.yml` de su sistema:
+
+```yaml
+services:
+  payment-sandbox-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: fake_gateway_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - payment_sandbox_data:/var/lib/postgresql/data
+
+  payment-sandbox:
+    image: ghcr.io/lozano2303/capysoft-payment-sandbox:1.2
+    ports:
+      - "4001:4001"
+    environment:
+      POSTGRES_HOST: payment-sandbox-db
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: fake_gateway_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      PAYMENT_CALLBACK_URL: http://su-backend:8080/ruta/de/webhooks
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET}
+      ADMIN_API_KEY: ${PAYMENT_GATEWAY_API_KEY}
+    depends_on:
+      - payment-sandbox-db
+
+volumes:
+  payment_sandbox_data:
+```
+
+Así su backend la alcanza en `http://payment-sandbox:4001` y ella a su backend por el nombre de su servicio.
+
 ## Cómo se conecta con su sistema
 
 La pasarela corre en su propio contenedor, con su propia base de datos, y su sistema habla con ella solo por HTTP:
